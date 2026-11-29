@@ -4,6 +4,9 @@ Each claim here is structural — where a place may stand, and that founding it 
 rather than made them — because how many of each a seed produces is the seed's business.
 """
 
+import copy
+import dataclasses
+
 import numpy as np
 import pytest
 
@@ -19,7 +22,7 @@ from worldgen.core.hex import (
 )
 from worldgen.core.world_state import WorldState
 from worldgen.stages.haulage import floatable
-from worldgen.stages.resources import ResourceStage
+from worldgen.stages.resources import ResourceStage, reachability
 
 # The same 96x96 world the city tests build, so the "before" half is shared with them.
 _DEFAULTS = {
@@ -210,3 +213,46 @@ def test_ore_is_shipped_to_the_cities_as_freight():
         pytest.skip("no mine on this map")
     kinds = {f[5] for f in state.metadata.get("freight", [])}
     assert "ore" in kinds
+
+
+def test_a_workforce_is_its_stated_size_at_the_default_era():
+    """The default era is the one the workforces are stated for, so the defaults move nothing."""
+    assert WorldConfig().workforce_scale() == 1.0
+    assert WorldConfig(workforce_era_density=0.0, yield_multiplier=4.0).workforce_scale() == 1.0
+
+
+def test_a_workforce_follows_the_era_as_density_does():
+    """Roman Britain (0.5 x 50) works a seam with about a fifth of the people c. 1800 does,
+    and Belgium c. 1830 (4.0 x 80) with about 2.4 times: in proportion to the product."""
+    thin = WorldConfig(yield_multiplier=0.5, people_per_food=50.0).workforce_scale()
+    dense = WorldConfig(yield_multiplier=4.0).workforce_scale()
+    assert thin == pytest.approx(0.5 * 50.0 / 136.0)
+    assert dense == pytest.approx(4.0 / 1.7)
+    assert thin < 1.0 < dense
+
+
+def test_workforce_era_density_must_not_be_negative():
+    with pytest.raises(ValueError, match="workforce_era_density"):
+        WorldConfig(workforce_era_density=-1.0)
+
+
+def test_a_denser_era_puts_more_people_to_work_and_still_makes_none():
+    """The same world, resourced at the stated workforce and at twice it: the doubled one
+    takes more people from the country round its mines and camps, and the map's total is
+    unchanged by either."""
+    before = build_world(until="CityPromotionStage", **_KW)
+    cfg = WorldConfig(**before.metadata["config"])
+    total = sum(s.population for s in before.settlements)
+    roles = (SettlementRole.MINING, SettlementRole.LUMBER)
+
+    def worked(density):
+        state = copy.deepcopy(before)
+        varied = dataclasses.replace(cfg, workforce_era_density=density)
+        stage = ResourceStage(varied, np.random.default_rng(0))
+        reachable = reachability(state.hexes, varied)
+        stage._mines(state, reachable)
+        stage._lumber(state, reachable)
+        assert sum(s.population for s in state.settlements) == total
+        return sum(s.population for s in state.settlements if s.role in roles)
+
+    assert worked(68.0) > worked(136.0) > 0

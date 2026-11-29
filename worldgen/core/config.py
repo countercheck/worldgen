@@ -1167,6 +1167,12 @@ class WorldConfig:
     lumber_min_score: float = 35.0
     lumber_min_separation: int = 10
     lumber_people_per_wood_hex: float = 3.0
+    # The era `mine_workforce` and `lumber_people_per_wood_hex` are stated for, as
+    # `yield_multiplier` x `people_per_food`: 136 is the default, England c. 1800. Both
+    # workforces scale by this config's product over it, so a seam employs fewer in Roman
+    # Britain (0.5 x 50, about a fifth) and more in Belgium c. 1830 (4.0 x 80, about 2.4x),
+    # as the country's density does. 0 turns the scaling off. tech-debt #115.
+    workforce_era_density: float = 136.0
     # A workforce joins a settlement this close instead of founding a village beside it.
     resource_attach_radius: int = 1
     resource_draw_share: float = 0.25
@@ -1878,6 +1884,7 @@ class WorldConfig:
             "lumber_min_score",
             "lumber_min_separation",
             "lumber_people_per_wood_hex",
+            "workforce_era_density",
             "resource_attach_radius",
             "resource_min_population",
         ):
@@ -2121,6 +2128,17 @@ class WorldConfig:
             for share in self.season_shares
         )
         return max(self.min_runoff_mm, year)
+
+    def workforce_scale(self) -> float:
+        """How many times its stated size a mine or lumber camp's workforce is in this era.
+
+        Density on the era table is close to linear in `yield_multiplier` x `people_per_food`,
+        so a workforce follows the same product, relative to `workforce_era_density`. Exactly
+        1.0 at the defaults, and when the scaling is off.
+        """
+        if self.workforce_era_density <= 0.0:
+            return 1.0
+        return self.yield_multiplier * self.people_per_food / self.workforce_era_density
 
     @staticmethod
     def _pike_runoff_mm(precip_mm: float, pet: float) -> float:

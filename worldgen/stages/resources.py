@@ -268,7 +268,8 @@ class ResourceStage(GeneratorStage):
         closer than `ore_min_separation`. A deposit is worked only if its metal can reach an
         outlet — a city, or a settlement on water a boat can load at — within
         `haulage_range_land` times `ore_haul_range_mult` by bulk haulage. The size of the
-        workforce is drawn around `mine_workforce`, since one seam is not like another.
+        workforce is drawn around `mine_workforce`, since one seam is not like another, and
+        scaled to the era by `WorldConfig.workforce_scale`.
         """
         cfg = self.config
         hexes = state.hexes
@@ -324,7 +325,7 @@ class ResourceStage(GeneratorStage):
         for coord, size in zip(deposits, sizes, strict=True):
             if coord not in to_outlet or not reachable(coord):
                 continue
-            need = cfg.mine_workforce * float(size)
+            need = cfg.mine_workforce * cfg.workforce_scale() * float(size)
             done = self._work(state, coord, need, SettlementRole.MINING, "mine", worked)
             if done is not None:
                 output.append(done)
@@ -375,7 +376,7 @@ class ResourceStage(GeneratorStage):
             if not reachable(coord):
                 continue
             camps.append(coord)
-            need = mass * cfg.lumber_people_per_wood_hex
+            need = mass * cfg.lumber_people_per_wood_hex * cfg.workforce_scale()
             done = self._work(state, coord, need, SettlementRole.LUMBER, "lumber", len(camps) - 1)
             if done is not None:
                 output.append(done)

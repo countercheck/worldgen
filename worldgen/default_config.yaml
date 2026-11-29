@@ -433,6 +433,25 @@ yield_wood: 0.30     # Still under trees; nobody has cleared it. Default: 0.30
 # bushels an acre c. 1300 (Campbell) to 21-22 by 1800 (Turner, Beckett and Afton; Allen),
 # much of it gained 1600-1700.
 #
+# Mines and lumber camps scale with the era too, by yield_multiplier x people_per_food over
+# workforce_era_density (136, the default row). Measured on the same maps, mean people at
+# each (count over the two seeds in brackets):
+#
+#   Era / region                  scale   mines        camps
+#   Ancient, frontier             0.18    53 (10)      none [e]
+#   Ancient, core                 0.44    131 (10)     63 (4)
+#   Medieval, thin                0.12    42 (6)       none [e]
+#   Medieval, typical             0.59    175 (10)     85 (12)
+#   Medieval, dense               1.18    353 (10)     171 (3)
+#   Early modern                  0.65    194 (10)     93 (6)
+#   Early modern, dense           0.88    263 (10)     none
+#   Improved farming (default)    1.00    298 (10)     148 (5)
+#   Improved farming, dense       2.35    705 (10)     350 (3)
+#
+#   [e] A camp scaled this small falls under resource_min_population (30) and is not
+#       founded; the woods are worked from the villages round them. Four medieval-thin
+#       seams go the same way.
+#
 # Thinner than the "thin" row: Norway and Sweden c. 1300 were 1-2/km2. Density is linear
 # in people_per_food, so scale it down in proportion.
 #
@@ -586,6 +605,7 @@ lumber_min_score: 35.0 # Woodland within lumber_radius, discounted by the bulk h
 lumber_min_separation: 10 # Hexes between camps. Default: 10
 timber_float_min_discharge: 15000.0 # Discharge (km² × mm) a river needs to float logs: below navigable_min_discharge, since timber was driven down rivers far too small for a barge. Default: 15000.0
 lumber_people_per_wood_hex: 3.0 # People a camp employs per wooded hex it works. Default: 3.0
+workforce_era_density: 136.0 # The era mine_workforce and lumber_people_per_wood_hex are stated for, as yield_multiplier x people_per_food (136 = 1.7 x 80, England c. 1800). Both workforces scale by this config's product over it, as density does: about a fifth in Roman Britain (0.5 x 50), 2.4x in Belgium c. 1830 (4.0 x 80). 0 turns the scaling off. Default: 136.0
 resource_attach_radius: 1 # A workforce joins a settlement this close instead of founding a village beside it. Default: 1
 resource_draw_share: 0.25 # The most of its haulage-weighted population any settlement sends to feed a new workforce. Validated in (0, 1]. Default: 0.25
 resource_min_population: 30 # A village the food within reach cannot bring to this size is not founded. Default: 30
