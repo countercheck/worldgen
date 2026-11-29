@@ -1888,7 +1888,9 @@ class WorldConfig:
             "resource_attach_radius",
             "resource_min_population",
         ):
-            if getattr(self, name) < 0:
+            # Not `< 0`, which NaN passes; it would reach the stage as a scale nobody can
+            # round to whole people.
+            if not getattr(self, name) >= 0:
                 raise ValueError(f"{name} must be >= 0, got {getattr(self, name)}")
         if not 0.0 < self.resource_draw_share <= 1.0:
             raise ValueError(

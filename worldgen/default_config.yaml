@@ -438,19 +438,19 @@ yield_wood: 0.30     # Still under trees; nobody has cleared it. Default: 0.30
 # each (count over the two seeds in brackets):
 #
 #   Era / region                  scale   mines        camps
-#   Ancient, frontier             0.18    53 (10)      none [e]
-#   Ancient, core                 0.44    131 (10)     63 (4)
-#   Medieval, thin                0.12    42 (6)       none [e]
-#   Medieval, typical             0.59    175 (10)     85 (12)
-#   Medieval, dense               1.18    353 (10)     171 (3)
-#   Early modern                  0.65    194 (10)     93 (6)
-#   Early modern, dense           0.88    263 (10)     none
-#   Improved farming (default)    1.00    298 (10)     148 (5)
-#   Improved farming, dense       2.35    705 (10)     350 (3)
+#   Ancient, frontier             0.18    55 (10)      30 (8) [e]
+#   Ancient, core                 0.44    133 (10)     66 (4)
+#   Medieval, thin                0.12    41 (7)       none [e]
+#   Medieval, typical             0.59    175 (10)     89 (12)
+#   Medieval, dense               1.18    354 (10)     177 (3)
+#   Early modern                  0.65    194 (10)     99 (6)
+#   Early modern, dense           0.88    266 (10)     none
+#   Improved farming (default)    1.00    300 (10)     150 (5)
+#   Improved farming, dense       2.35    707 (10)     353 (3)
 #
-#   [e] A camp scaled this small falls under resource_min_population (30) and is not
-#       founded; the woods are worked from the villages round them. Four medieval-thin
-#       seams go the same way.
+#   [e] A workforce scaled under resource_min_population (30) is not founded: the woods
+#       are worked from the villages round them. Ancient-frontier camps sit on that
+#       floor, medieval-thin ones fall under it, and so do three medieval-thin seams.
 #
 # Thinner than the "thin" row: Norway and Sweden c. 1300 were 1-2/km2. Density is linear
 # in people_per_food, so scale it down in proportion.
