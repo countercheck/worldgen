@@ -112,6 +112,11 @@ check_untyped_defs = true
 # can't linger.
 warn_unused_ignores = true
 warn_redundant_casts = true
+# mypy is pinned, but what it reports also depends on numpy and numba, and those aren't
+# pinned. Both ship their own type information, and CI installs the newest release. So an
+# ignore that's needed on one version can be unused on another. Write those as
+# `# type: ignore[<code>, unused-ignore]`, and check against the newest releases
+# (`pip install -U numpy numba`) as well as whatever your venv has.
 # `tests/` is left out for now. Its helpers are mostly unannotated, and checking it
 # adds about 325 errors, all in test code.
 

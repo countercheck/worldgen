@@ -43,9 +43,9 @@ try:
         return _numba.njit(cache=True)(fn)
 
 except ImportError:  # numba optional — fall back to pure Python
-    _numba = None
+    _numba = None  # type: ignore[assignment, unused-ignore]
 
-    def _jit(fn):
+    def _jit(fn):  # type: ignore[misc, unused-ignore]
         return fn
 
 
