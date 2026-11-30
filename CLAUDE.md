@@ -32,6 +32,11 @@ check are a **baseline** held in inline suppressions: `# noqa: <code>`,
 of `tools/vulture_whitelist.py`. Each tool flags a suppression that has stopped being
 needed, so the baseline can only shrink.
 
+CI type-checks against the numpy and numba pinned in `typecheck-constraints.txt`, since
+both ship type information that changes between releases. If mypy passes for you and
+fails in CI, the cause is usually your venv's numpy or numba version. Install the
+pinned ones to reproduce: `pip install -c typecheck-constraints.txt numpy numba`.
+
 - Never add a suppression to get new code through. Fix the finding instead. The one
   exception is a genuine false positive, and then the comment says why.
 - If you fix a baselined finding, delete its suppression in the same change.
