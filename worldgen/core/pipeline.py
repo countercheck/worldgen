@@ -24,7 +24,6 @@ class GeneratorStage(ABC):
     @abstractmethod
     def run(self, state: WorldState) -> WorldState:
         """Transform world state. Return modified state."""
-        pass
 
 
 class GeneratorPipeline:

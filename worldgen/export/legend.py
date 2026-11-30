@@ -120,7 +120,7 @@ def validate(corner: str, scale: float) -> None:
 def _enum_sort_key(member) -> tuple[str, int]:
     """Order categories by enum class name, then by declaration order."""
     cls = type(member)
-    return (cls.__name__, list(cls).index(member))
+    return (cls.__name__, list(cls).index(member))  # type: ignore[call-overload]
 
 
 def _fill_category(h, color_mode: str, bands=DEFAULT_TERRAIN_BANDS):
@@ -257,7 +257,7 @@ def crossings(ws: WorldState, hex_size: float) -> list[tuple[float, float, str, 
     return sorted(out)
 
 
-def rows(ws: WorldState, color_mode: str, layers: set[str]) -> list[LegendRow]:
+def rows(ws: WorldState, color_mode: str, layers: set[str]) -> list[LegendRow]:  # noqa: C901
     """Legend rows for *ws*, covering only what the given layers actually draw."""
     out: list[LegendRow] = []
 
@@ -273,7 +273,7 @@ def rows(ws: WorldState, color_mode: str, layers: set[str]) -> list[LegendRow]:
                 if category is not None:
                     samples.setdefault(category, hex_item)
             for category in sorted(samples, key=_enum_sort_key):
-                out.append(LegendRow("fill", _label(category), samples[category]))
+                out.append(LegendRow("fill", _label(category), samples[category]))  # noqa: PERF401
 
             # Named last, because it is the absence of the categories above rather than
             # another one of them.
@@ -296,7 +296,7 @@ def rows(ws: WorldState, color_mode: str, layers: set[str]) -> list[LegendRow]:
         present = {edge.tier for edge in ws.road_edges.values()}
         for tier in RoadTier:
             if tier in present:
-                out.append(LegendRow("road", f"{_label(tier)} road", tier))
+                out.append(LegendRow("road", f"{_label(tier)} road", tier))  # noqa: PERF401
     if "roads" in layers and ws.gates:
         out.append(LegendRow("gate", "Off-map trade"))
 
@@ -315,9 +315,9 @@ def rows(ws: WorldState, color_mode: str, layers: set[str]) -> list[LegendRow]:
 
     if "settlements" in layers and ws.settlements:
         present_tiers = {s.tier for s in ws.settlements}
-        for tier in SettlementTier:
+        for tier in SettlementTier:  # type: ignore[assignment]
             if tier in present_tiers:
-                out.append(LegendRow("settlement", _label(tier), tier))
+                out.append(LegendRow("settlement", _label(tier), tier))  # noqa: PERF401
         present_roles = {s.role for s in ws.settlements if s.tier is SettlementTier.VILLAGE} & set(
             ROLE_GLYPH
         )

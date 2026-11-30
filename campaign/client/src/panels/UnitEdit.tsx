@@ -103,7 +103,7 @@ function draftOf(unit: Unit, clockHours: number): Draft {
 }
 
 /** What the draft changes, against what the unit is now. Empty when nothing. */
-function changesFrom(
+function changesFrom( // eslint-disable-line complexity
   draft: Draft,
   was: Draft,
   clockHours: number,

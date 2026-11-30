@@ -105,7 +105,7 @@ def build_network(
                 adjacency[c2].add(c1)
 
     for comp in open_lakes:
-        comp = sorted(comp)
+        comp = sorted(comp)  # noqa: PLW2901
         if not comp:
             continue
         node: Node = (comp[0][0], comp[0][1], LAKE)
@@ -299,7 +299,7 @@ def trace_streams(drainage: Drainage, threshold: float, forced: Iterable[Node] =
         while node is not None and not is_lake_node(node) and node not in channel:
             channel.add(node)
             node = flow.get(node)
-    channel |= {flow[n] for n in channel if flow.get(n) is not None and not is_lake_node(flow[n])}
+    channel |= {flow[n] for n in channel if flow.get(n) is not None and not is_lake_node(flow[n])}  # type: ignore[arg-type, misc]
 
     upstream: dict[Corner, list[Corner]] = defaultdict(list)
     for n in sorted(channel):

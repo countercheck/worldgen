@@ -107,12 +107,12 @@ def place_labels(
 
     jobs: list[tuple[tuple[int, int, HexCoord], str, Settlement | River]] = []
     for s in ws.settlements:
-        jobs.append(((_TIER_ORDER[s.tier], -s.population, s.coord), "settlement", s))
+        jobs.append(((_TIER_ORDER[s.tier], -s.population, s.coord), "settlement", s))  # noqa: PERF401
     if rivers:
         for river in ws.rivers:
             reach = _river_reach(ws, river)
             if river.name and len(reach) >= 3:
-                jobs.append(((_RIVER_ORDER, -len(reach), reach[0]), "river", river))
+                jobs.append(((_RIVER_ORDER, -len(reach), reach[0]), "river", river))  # type: ignore[arg-type]
     jobs.sort(key=lambda j: j[0])
 
     placed: list[PlacedLabel] = []

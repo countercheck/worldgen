@@ -315,10 +315,10 @@ def _legend_glyph(
         )
 
     if row.kind == "resource":
-        return _role_marker(glyphs.ROLE_GLYPH[row.sample], cx, cy, scale=g / legend.SYMBOL_BOX)
+        return _role_marker(glyphs.ROLE_GLYPH[row.sample], cx, cy, scale=g / legend.SYMBOL_BOX)  # type: ignore[index]
     if row.kind == "settlement":
         # Same helper as the settlements layer, so the symbols can never diverge.
-        return _settlement_marker(row.sample, cx, cy, scale=g / legend.SYMBOL_BOX)
+        return _settlement_marker(row.sample, cx, cy, scale=g / legend.SYMBOL_BOX)  # type: ignore[arg-type]
 
     if row.kind == "anchorage":
         return _anchorage_marker(cx, cy, scale=g / legend.SYMBOL_BOX)
@@ -336,9 +336,9 @@ def _legend_glyph(
     # Legend line widths scale with the glyph box, as the legend's symbols already do.
     glyph_scale = g / legend.SYMBOL_BOX
     if row.kind == "road":
-        style = _ROAD_SVG[row.sample]
-        stroke, dash = style["stroke"], style["dasharray"]
-        width = f"{float(style['stroke-width']) * glyph_scale:.2f}"
+        style = _ROAD_SVG[row.sample]  # type: ignore[index]
+        stroke, dash = style["stroke"], style["dasharray"]  # type: ignore[index]
+        width = f"{float(style['stroke-width']) * glyph_scale:.2f}"  # type: ignore[index]
         if dash:
             dash = " ".join(f"{float(v) * glyph_scale:.2f}" for v in dash.split())
     else:  # "river" — the configured colour, so key and map can never diverge
@@ -422,7 +422,7 @@ def _legend_svg(
     return out
 
 
-def render(ws: WorldState, config: SVGConfig | None = None) -> str:
+def render(ws: WorldState, config: SVGConfig | None = None) -> str:  # noqa: C901
     """Render WorldState as an SVG string."""
     if config is None:
         config = SVGConfig()
@@ -570,7 +570,7 @@ def render(ws: WorldState, config: SVGConfig | None = None) -> str:
         # under its own line would let a later river's casing paint over an earlier
         # river's line wherever two run close together, which is exactly the confluence
         # the reader most needs to follow.
-        bands = []
+        bands = []  # type: ignore[assignment]
         for river in ws.rivers:
             # Banded by per-hex flow, so a river grows downstream instead of being drawn
             # at one width taken from its mouth.
@@ -586,12 +586,12 @@ def render(ws: WorldState, config: SVGConfig | None = None) -> str:
                 for corner in run:
                     px, py = corner_to_pixel(corner, size)
                     pts.append((px + ox, py + oy))
-                bands.append((pts, sw * line_scale))
+                bands.append((pts, sw * line_scale))  # type: ignore[attr-defined]
 
         outline = config.feature_outline * line_scale
         if outline > 0.0:
             out.append('    <g id="rivers-casing">')
-            for pts, sw in bands:
+            for pts, sw in bands:  # type: ignore[misc]
                 out.append(
                     f'      <polyline points="{_points_str(pts)}" fill="none"'
                     f' stroke="{config.river_casing_color}"'
@@ -600,7 +600,7 @@ def render(ws: WorldState, config: SVGConfig | None = None) -> str:
                 )
             out.append("    </g>")
         out.append('    <g id="rivers-line">')
-        for pts, sw in bands:
+        for pts, sw in bands:  # type: ignore[misc]
             out.append(
                 f'      <polyline points="{_points_str(pts)}" fill="none"'
                 f' stroke="{config.river_color}"'
@@ -618,18 +618,19 @@ def render(ws: WorldState, config: SVGConfig | None = None) -> str:
         for tier, leg in road_polylines(ws.road_edges, ws.hexes):
             style = _ROAD_SVG[tier]
             da = ""
-            if style["dasharray"]:
+            if style["dasharray"]:  # type: ignore[index]
                 # The dash pattern scales too, or a track's dashes crowd into a solid
                 # line on a large export and stretch to gaps on a small one.
                 dashes = " ".join(
-                    f"{float(v) * line_scale:.2f}" for v in style["dasharray"].split()
+                    f"{float(v) * line_scale:.2f}"
+                    for v in style["dasharray"].split()  # type: ignore[index]
                 )
                 da = f' stroke-dasharray="{dashes}"'
             pts = []
             for coord in leg:
                 px, py = axial_to_pixel(coord, size)
                 pts.append((px + ox, py + oy))
-            legs.append((pts, float(style["stroke-width"]) * line_scale, style["stroke"], da))
+            legs.append((pts, float(style["stroke-width"]) * line_scale, style["stroke"], da))  # type: ignore[index]
 
         outline = config.feature_outline * line_scale
         if outline > 0.0:

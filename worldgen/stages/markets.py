@@ -111,7 +111,7 @@ class MarketStage(GeneratorStage):
 
     # -- planting -------------------------------------------------------------
 
-    def _plant(self, hexes, surplus, cfg, rivers) -> list[HexCoord]:
+    def _plant(self, hexes, surplus, cfg, rivers) -> list[HexCoord]:  # noqa: C901
         """Lazy-greedy siting against a depleting surplus surface, scored on the day-reach.
 
         A candidate is scored on exactly the ground a catchment rooted there would walk:

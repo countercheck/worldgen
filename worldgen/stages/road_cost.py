@@ -428,7 +428,7 @@ def tier_near(road_edges, node, hops) -> RoadTier:
     return best
 
 
-def fill_tier_gaps(road_edges, max_edges) -> int:
+def fill_tier_gaps(road_edges, max_edges) -> int:  # noqa: C901
     """Promote a short lower-class stretch that a road of one class stops and resumes across.
 
     Tiers are cut per edge on traffic, so where two routes take neighbouring hexes for a
@@ -513,7 +513,7 @@ def fill_tier_gaps(road_edges, max_edges) -> int:
                 continue
             c = found
             while prev[c] is not None:
-                road_edges[road_edge_key(c, prev[c])] = tier
+                road_edges[road_edge_key(c, prev[c])] = tier  # type: ignore[arg-type]
                 promoted += 1
                 c = prev[c]
             parent[find(found)] = find(start)

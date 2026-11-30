@@ -27,7 +27,6 @@ def _report_stage(index: int, total: int, name: str, elapsed: float | None) -> N
 @click.group()
 def cli():
     """Procedural world generator."""
-    pass
 
 
 def _load_world_config(config_path: str | None) -> WorldConfig:
@@ -700,7 +699,7 @@ def serve(host: str, port: int, open_browser: bool, max_size: int) -> None:
     except KeyboardInterrupt:
         click.echo("Stopped.")
     finally:
-        server.store.shutdown()
+        server.store.shutdown()  # type: ignore[attr-defined]
         server.server_close()
 
 

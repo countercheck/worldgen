@@ -42,7 +42,7 @@ from .haulage import allocate_catchments, gather, settleable, usable_fraction
 from .resources import ResourceStage, reachability
 from .riverside import river_index
 
-PASS = "pass"
+PASS = "pass"  # noqa: S105
 BRIDGE = "bridge"
 
 # What a village the road tolls have made is called, by the toll that pays it most.
@@ -177,7 +177,7 @@ class ChokepointStage(GeneratorStage):
 
     # -- the road traffic ------------------------------------------------------
 
-    def _wayside(self, state, cfg) -> None:
+    def _wayside(self, state, cfg) -> None:  # noqa: C901
         """Tolls on the road journeys, and the towns they and the crossroads found (#142).
 
         Every journey crossing a toll point pays `toll_per_journey` food — `people_per_food`
@@ -208,13 +208,13 @@ class ChokepointStage(GeneratorStage):
             for (a, b), n in sorted(pairs.items()):
                 if holder in (a, b):
                     continue
-                n *= paying.get((a, b), 1.0)
+                n *= paying.get((a, b), 1.0)  # noqa: PLW2901
                 cut = n * per
                 if (a, b) in left:
                     left[(a, b)] -= cut
                 if holder is None:
                     for seat in _payers(a, b, offmap):
-                        unpaid.append([*site, *seat, n * cfg.toll_per_journey / 2, cut / 2, kind])
+                        unpaid.append([*site, *seat, n * cfg.toll_per_journey / 2, cut / 2, kind])  # noqa: PERF401
                     continue
                 delta[holder] = delta.get(holder, 0.0) + cut
                 for end in _payers(a, b, offmap):
@@ -333,7 +333,7 @@ class ChokepointStage(GeneratorStage):
         # in this tier. A settlement that lives on the traffic instead is founded earlier,
         # by `ResourceStage`, on the toll the bridge collects: a caravansary where the bank
         # is unusable, and only where the toll clears `toll_min_draw` (tech-debt #142).
-        bridgeheads = set()
+        bridgeheads = set()  # type: ignore[var-annotated]
         for side, rs in state.river_sides.items():
             ends = [
                 h

@@ -74,7 +74,7 @@ def emit(name: str, colors: dict, enum_cls, doc: str) -> str:
     lines = [f"\n/** {doc} */", f"export const {name}: Readonly<Record<string, Color>> = {{"]
     for member in enum_cls:
         if member in colors:
-            lines.append(f"  {member.value!r}: '{to_hex(colors[member])}',".replace('"', "'"))
+            lines.append(f"  {member.value!r}: '{to_hex(colors[member])}',".replace('"', "'"))  # noqa: PERF401
     lines.append("};")
     return "\n".join(lines)
 

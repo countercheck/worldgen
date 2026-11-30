@@ -268,7 +268,7 @@ def test_a_wider_catchment_is_smoother():
             own = table[coord]
             for n in neighbors(coord):
                 if n in hexes:
-                    deltas.append(abs(own - table[n]))
+                    deltas.append(abs(own - table[n]))  # noqa: PERF401
         return sum(deltas) / len(deltas)
 
     assert mean_neighbour_delta(means[wide]) < mean_neighbour_delta(means[narrow])

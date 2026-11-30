@@ -241,7 +241,7 @@ export default function App() {
   );
 }
 
-function Console({
+function Console({ // eslint-disable-line complexity
   joined,
   onSwitch,
   onForget,

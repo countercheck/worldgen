@@ -453,7 +453,7 @@ class ResourceStage(GeneratorStage):
             # rather than found a hamlet nobody could feed, or hand a town a mine of three.
             for s, n in senders:
                 s.population += n
-            return
+            return None
         if host is not None:
             host.population += people
             return (host.coord, people, role)
@@ -492,8 +492,8 @@ class ResourceStage(GeneratorStage):
         for i in by_remainder[: max(0, short)]:
             counts[i] += 1
         moved = 0
-        for (s, _), n in zip(senders, counts, strict=True):
-            n = min(n, s.population - 1)
+        for (s, _), count in zip(senders, counts, strict=True):
+            n = min(count, s.population - 1)
             if n <= 0:
                 continue
             s.population -= n

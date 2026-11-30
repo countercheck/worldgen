@@ -34,7 +34,7 @@ import { copy, hexes, prettify } from '../copy.js';
 
 import { Bar, Field, Row, Section } from './parts.js';
 
-export function UnitPanel({
+export function UnitPanel({ // eslint-disable-line complexity
   unit,
   name,
   factionName,

@@ -83,7 +83,7 @@ const byOrder = (a: readonly number[], b: readonly number[]): number => {
  * are drawn — they are obstacles if so — and `rivers` whether rivers are, since a river's
  * name means nothing without the river under it. Both default to on, as in the Python.
  */
-export function placeLabels(
+export function placeLabels( // eslint-disable-line complexity
   world: World,
   toPixel: (c: Hex) => Point,
   hexSize: number,

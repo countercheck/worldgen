@@ -188,7 +188,7 @@ def lay_road(ws, path, tier):
 
     water = (TerrainClass.OPEN_WATER, TerrainClass.INLAND_WATER)
     for a, b in zip(path, path[1:], strict=False):
-        a, b = tuple(a), tuple(b)
+        a, b = tuple(a), tuple(b)  # noqa: PLW2901
         key = road_edge_key(a, b)
         wet = any(ws.hexes[c].terrain_class in water for c in (a, b))
         book = ws.sea_edges if wet else ws.road_edges

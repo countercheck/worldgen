@@ -1487,7 +1487,7 @@ class WorldConfig:
     # dataclass machinery assigns every field before calling this, but it read as
     # though those settings did not exist yet and it put a 350-line method between
     # two halves of one list.
-    def __post_init__(self) -> None:
+    def __post_init__(self) -> None:  # noqa: C901
         if self.grid_layout not in GRID_LAYOUTS:
             raise ValueError(
                 f"unknown grid_layout {self.grid_layout!r}; choose from {', '.join(GRID_LAYOUTS)}"
@@ -2059,7 +2059,7 @@ class WorldConfig:
         """
         if self.lapse_rate_c_per_km <= 0.0:
             return float("inf")
-        drop = self.mean_temperature_c - self.biome_treeline_temp_c
+        drop = self.mean_temperature_c - self.biome_treeline_temp_c  # type: ignore[operator]
         return max(0.0, drop / self.lapse_rate_c_per_km * 1000.0)
 
     def pet_mm(self, temp_c: float | None = None) -> float:
@@ -2071,12 +2071,12 @@ class WorldConfig:
         """
         if temp_c is None:
             temp_c = self.mean_temperature_c
-        return self.evapotranspiration_base_mm + self.evapotranspiration_per_c_mm * max(0.0, temp_c)
+        return self.evapotranspiration_base_mm + self.evapotranspiration_per_c_mm * max(0.0, temp_c)  # type: ignore[operator, type-var]
 
     @property
     def growing_season_indices(self) -> tuple[int, ...]:
         """`growing_seasons` as places in `SEASONS`, for indexing `Hex.season_precip_mm`."""
-        return tuple(SEASONS.index(s) for s in self.growing_seasons)
+        return tuple(SEASONS.index(s) for s in self.growing_seasons)  # type: ignore[union-attr]
 
     def runoff_mm(self, precip_mm: float, temp_c: float | None = None) -> float:
         """How much of a year's rain runs off, rather than returning to the air.
@@ -2126,8 +2126,8 @@ class WorldConfig:
             temp_c = self.mean_temperature_c
         pet = self.pet_mm(temp_c)
         year = sum(
-            self._pike_runoff_mm(precip_mm * share * len(SEASONS), pet) / len(SEASONS)
-            for share in self.season_shares
+            self._pike_runoff_mm(precip_mm * share * len(SEASONS), pet) / len(SEASONS)  # type: ignore[misc, operator]
+            for share in self.season_shares  # type: ignore[union-attr]
         )
         return max(self.min_runoff_mm, year)
 

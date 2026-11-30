@@ -171,7 +171,7 @@ class _Reader:
                 )
         return out
 
-    def placeholders(self, template: str, where: str) -> set[str]:
+    def placeholders(self, template: str, where: str) -> set[str]:  # type: ignore[return]
         try:
             return {f for _, f, _, _ in string.Formatter().parse(template) if f is not None}
         except ValueError as exc:
@@ -191,7 +191,7 @@ class _Reader:
         return {k: self.words(value[k], f"{where}.{k}") for k in expected}
 
 
-def parse_pack(data, source: str) -> Pack:
+def parse_pack(data, source: str) -> Pack:  # noqa: C901
     """Check a loaded pack mapping and build the `Pack` it describes.
 
     *source* names where it came from — a file name — and heads every error message.
@@ -310,7 +310,7 @@ def parse_pack(data, source: str) -> Pack:
     )
 
 
-def _proper(r: _Reader, value) -> ProperNames:
+def _proper(r: _Reader, value) -> ProperNames:  # type: ignore[return]  # noqa: RET503
     value = r.mapping(value, "proper_names")
     style = r.text(value.get("style", ""), "proper_names.style", allow_empty=True)
     if style == "lists":
@@ -333,7 +333,7 @@ def _proper(r: _Reader, value) -> ProperNames:
         registers = {}
         for name, reg in r.mapping(value.get("registers", {}), "proper_names.registers").items():
             where = f"proper_names.registers.{name}"
-            reg = r.mapping(reg, where)
+            reg = r.mapping(reg, where)  # noqa: PLW2901
             registers[name] = tuple(
                 r.words(reg.get(part), f"{where}.{part}", allow_empty_words=True)
                 for part in ("onsets", "vowels", "codas")

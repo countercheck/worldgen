@@ -39,7 +39,7 @@ def _box_axis(a: np.ndarray, m: int, axis: int) -> np.ndarray:
     """
     a = np.moveaxis(a, axis, 0)
     n = a.shape[0]
-    cs = np.concatenate([np.zeros((1,) + a.shape[1:]), np.cumsum(a, axis=0)], axis=0)
+    cs = np.concatenate([np.zeros((1,) + a.shape[1:]), np.cumsum(a, axis=0)], axis=0)  # noqa: RUF005
 
     edges = np.linspace(0.0, n, m + 1)
     # Clamp the index first and take the fraction against the clamped value.  The last

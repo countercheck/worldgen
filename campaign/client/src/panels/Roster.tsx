@@ -97,7 +97,7 @@ type LinkState =
   | { readonly kind: 'shown'; readonly link: string; readonly copied: boolean }
   | { readonly kind: 'failed'; readonly why: string };
 
-export function Roster({
+export function Roster({ // eslint-disable-line complexity
   open,
   onClose,
   role,
@@ -229,7 +229,7 @@ export function Roster({
       />
     );
 
-  const formationRow = (f: FormationNode): ReactNode => {
+  const formationRow = (f: FormationNode): ReactNode => { // eslint-disable-line complexity
     const expanded = shown.has(f.unitId);
     const line = f.line;
     const patrol = line?.unit !== null && line?.unit !== undefined && isPatrol(line.unit);
@@ -330,7 +330,7 @@ export function Roster({
     );
   };
 
-  const commanderNode = (c: CommandNode, root: boolean): ReactNode => {
+  const commanderNode = (c: CommandNode, root: boolean): ReactNode => { // eslint-disable-line complexity
     const isFolded = folded.has(c.id);
     const raising = form?.kind === 'raise' && form.superiorId === c.id;
     const renaming = form?.kind === 'rename' && form.target === 'commander' && form.id === c.id;

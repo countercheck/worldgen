@@ -662,7 +662,7 @@ def test_the_big_city_outbids_the_near_one_as_pull_sharpens():
 
 
 def test_zero_sharpness_splits_the_shipment_evenly():
-    near, far, cfg = _split_of(0.0)
+    near, far, cfg = _split_of(0.0)  # noqa: RUF059
     # Even shares of what ships, each discounted by its own haul.
     assert near / 0.9 == pytest.approx(far / 0.8)
 

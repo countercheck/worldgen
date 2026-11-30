@@ -47,7 +47,7 @@ def test_ring_members_are_all_at_that_distance():
 
 def test_hex_range_is_a_disc():
     """1 + 3r(r+1) is the hex-disc size; anything else means gaps or overspill."""
-    for radius in range(0, 9):
+    for radius in range(9):
         members = hex_range((-4, 1), radius)
         assert len(members) == len(set(members)), f"hex_range {radius} repeats a hex"
         assert len(members) == 1 + 3 * radius * (radius + 1)

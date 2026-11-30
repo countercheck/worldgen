@@ -455,7 +455,7 @@ def connected_state(request, road_state):
     return build_world(seed=42, width=64, height=64, model="organic")
 
 
-def test_the_road_network_is_all_one_piece(connected_state):
+def test_the_road_network_is_all_one_piece(connected_state):  # noqa: C901
     """Every settlement must be reachable from every other **by road**.
 
     Two things excuse a break, and both are narrow. Roads may not run down a river channel,

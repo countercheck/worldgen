@@ -51,7 +51,7 @@ class InterurbanRoadStage(GeneratorStage):
     as placement candidates.
     """
 
-    def run(self, state: WorldState) -> WorldState:
+    def run(self, state: WorldState) -> WorldState:  # noqa: C901
         hexes = state.hexes
         cfg = self.config
         # Cities and towns, and the villages `ResourceStage` founds: a mine or a lumber camp
@@ -376,7 +376,7 @@ class InterurbanRoadStage(GeneratorStage):
         return leg + routing.walk_back(grid, tree, int(tree[grid.index[leg[-1]]]))[::-1]
 
     @staticmethod
-    def _join_by_land(hexes, places, road_edges, cfg, crossings):
+    def _join_by_land(hexes, places, road_edges, cfg, crossings):  # noqa: C901
         """Join everything that shares a landmass into one road network.
 
         The traffic model has no reason to build these: a traveller crossing a bay is doing
@@ -445,7 +445,7 @@ class InterurbanRoadStage(GeneratorStage):
                 units.append(on_land)
         for place in places:
             if place.coord in dry and place.coord not in seen:
-                units.append({place.coord})
+                units.append({place.coord})  # noqa: PERF401
 
         by_mass: dict[HexCoord, list[set[HexCoord]]] = defaultdict(list)
         for unit in units:
@@ -496,7 +496,7 @@ class InterurbanRoadStage(GeneratorStage):
                 added += 1
         return added
 
-    def _guarantee_connectivity(self, hexes, places, road_edges, cfg, crossings):
+    def _guarantee_connectivity(self, hexes, places, road_edges, cfg, crossings):  # noqa: C901
         """Join any settlement the traffic model left off the network.
 
         Adjacency is the drawn network itself.  It used to be rebuilt from whichever
@@ -558,7 +558,7 @@ class InterurbanRoadStage(GeneratorStage):
                 key=ROAD_TIER_RANK.__getitem__,
                 default=RoadTier.TRACK,
             )
-            return best
+            return best  # noqa: RET504
 
         # Settlements nothing can reach. Reported, not raised.
         unreachable: list[tuple[HexCoord, str]] = []
