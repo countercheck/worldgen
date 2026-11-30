@@ -1942,6 +1942,9 @@ map's total population is unchanged by this stage.
   nearest city. Placed best-first, `lumber_min_separation` apart, while that worth reaches
   `lumber_min_score`, employing `lumber_people_per_wood_hex` per wooded hex.
 
+Both workforces scale with the era: by `yield_multiplier` × `people_per_food` over
+`workforce_era_density`, as the era table's density does.
+
 A village that the food within reach cannot bring to `resource_min_population` is not
 founded. `InterurbanRoadStage` routes to mining, lumber and toll villages as well as to
 cities and towns. On seeds 42/7/3 at 128x128 this gives 5-9 ports, 2-6 mines and a handful of
@@ -2982,6 +2985,7 @@ the surplus it draws on is depleted, and the scan repeats until nothing clears t
 | `lumber_min_separation` | `int` | `10` | Hexes between camps |
 | `timber_float_min_discharge` | `float` | `15000.0` | Discharge (km² × mm) a river needs to float logs: below `navigable_min_discharge`, since timber was driven down rivers far too small for a barge |
 | `lumber_people_per_wood_hex` | `float` | `3.0` | People a camp employs per wooded hex it works |
+| `workforce_era_density` | `float` | `136.0` | The era the two workforces are stated for, as `yield_multiplier` × `people_per_food`; both scale by this config's product over it. 0 turns it off |
 | `resource_attach_radius` | `int` | `1` | A workforce joins a settlement this close instead of founding a village beside it |
 | `resource_draw_share` | `float` | `0.25` | The most of its haulage-weighted population any settlement sends to feed a new workforce. Validated in (0, 1] |
 | `resource_min_population` | `int` | `30` | A village the food within reach cannot bring to this size is not founded |

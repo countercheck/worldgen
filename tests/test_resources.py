@@ -4,6 +4,9 @@ Each claim here is structural — where a place may stand, and that founding it 
 rather than made them — because how many of each a seed produces is the seed's business.
 """
 
+import copy
+import dataclasses
+
 import numpy as np
 import pytest
 
@@ -19,7 +22,7 @@ from worldgen.core.hex import (
 )
 from worldgen.core.world_state import WorldState
 from worldgen.stages.haulage import floatable
-from worldgen.stages.resources import ResourceStage
+from worldgen.stages.resources import ResourceStage, reachability
 
 # The same 96x96 world the city tests build, so the "before" half is shared with them.
 _DEFAULTS = {
@@ -210,3 +213,72 @@ def test_ore_is_shipped_to_the_cities_as_freight():
         pytest.skip("no mine on this map")
     kinds = {f[5] for f in state.metadata.get("freight", [])}
     assert "ore" in kinds
+
+
+def test_a_workforce_is_its_stated_size_at_the_default_era():
+    """The default era is the one the workforces are stated for, so the defaults move nothing."""
+    assert WorldConfig().workforce_scale() == 1.0
+    assert WorldConfig(workforce_era_density=0.0, yield_multiplier=4.0).workforce_scale() == 1.0
+
+
+def test_a_workforce_follows_the_era_as_density_does():
+    """Roman Britain (0.5 x 50) works a seam with about a fifth of the people c. 1800 does,
+    and Belgium c. 1830 (4.0 x 80) with about 2.4 times: in proportion to the product."""
+    thin = WorldConfig(yield_multiplier=0.5, people_per_food=50.0).workforce_scale()
+    dense = WorldConfig(yield_multiplier=4.0).workforce_scale()
+    assert thin == pytest.approx(0.5 * 50.0 / 136.0)
+    assert dense == pytest.approx(4.0 / 1.7)
+    assert thin < 1.0 < dense
+
+
+@pytest.mark.parametrize("value", [-1.0, float("nan")])
+def test_workforce_era_density_must_be_a_number_not_below_zero(value):
+    with pytest.raises(ValueError, match="workforce_era_density"):
+        WorldConfig(workforce_era_density=value)
+
+
+@pytest.mark.parametrize("role", [SettlementRole.MINING, SettlementRole.LUMBER])
+def test_a_denser_era_puts_more_people_to_work_and_still_makes_none(role):
+    """The same world, resourced at the stated workforce and at twice it: the doubled one
+    puts more people to work at each kind of site on its own, and the map's total is
+    unchanged by either."""
+    before = build_world(until="CityPromotionStage", **_KW)
+    cfg = WorldConfig(**before.metadata["config"])
+    total = sum(s.population for s in before.settlements)
+
+    def worked(density):
+        state = copy.deepcopy(before)
+        varied = dataclasses.replace(cfg, workforce_era_density=density)
+        stage = ResourceStage(varied, np.random.default_rng(0))
+        reachable = reachability(state.hexes, varied)
+        rows = stage._mines(state, reachable) + stage._lumber(state, reachable)
+        assert sum(s.population for s in state.settlements) == total
+        return sum(people for _, people, r in rows if r is role)
+
+    stated = worked(136.0)
+    if not stated:
+        pytest.skip(f"no {role.name.lower()} site on this map")
+    assert worked(68.0) > stated
+
+
+def test_a_small_draw_over_many_senders_still_adds_up():
+    """Forty people asked of a hundred towns: each share rounds to nothing on its own, but
+    the whole draw is forty."""
+    cfg = WorldConfig(resource_draw_share=0.25)
+    state = _flat_state()
+    state.settlements = [
+        _town((q, r), 100) for q in range(10) for r in range(10) if (q, r) != (11, 11)
+    ]
+    moved, sent = ResourceStage(cfg, np.random.default_rng(0))._draw(state, (11, 11), need=40)
+    assert moved == 40 == sum(n for _, n in sent)
+
+
+def test_a_town_beside_a_seam_takes_on_no_workforce_too_small_to_found_a_village():
+    """The floor holds on the host path too: a town is not handed a mine of a few people."""
+    cfg = WorldConfig(resource_draw_share=0.25, resource_min_population=30)
+    state = _flat_state()
+    host, sender = _town((1, 0), 500), _town((6, 6), 40)
+    state.settlements = [host, sender]
+    stage = ResourceStage(cfg, np.random.default_rng(0))
+    assert stage._work(state, (0, 0), 400, SettlementRole.MINING, "mine", 0) is None
+    assert (host.population, sender.population) == (500, 40)
