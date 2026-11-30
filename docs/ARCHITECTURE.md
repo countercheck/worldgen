@@ -36,7 +36,8 @@ flowchart TB
 
     subgraph STAGES["stages/ — pure WorldState -> WorldState"]
         REG[__init__.py<br/>default_stages / stages_for]
-        SEQ[15 stage classes]
+        SEQ[stage classes<br/>two models: organic · classic]
+        HAUL[haulage.py<br/>shared: organic settlement stages]
         PRE[precipitation.py<br/>shared: Climate + Hydrology]
         RC[road_cost.py<br/>shared: roads + settlement siting]
         CD[corner_drainage.py<br/>shared: Erosion + Hydrology]
@@ -96,6 +97,7 @@ flowchart TB
     SEQ --- RC
     SEQ --- CD
     SEQ --- RS
+    SEQ --- HAUL
     SEQ -->|NamingStage| SITE
     SEQ -->|NamingStage| LANG
     SEQ -->|NamingStage| CREG
@@ -134,29 +136,61 @@ flowchart TB
 
 ## Generation pipeline (run order)
 
-```mermaid
-flowchart LR
-    A[Elevation<br/><i>or ImageElevation<br/>if heightmap_path</i>] --> B[Erosion]
-    B --> C[TerrainClassification]
-    C --> D[WaterBodies]
-    D --> E[Hydrology]
-    E --> E2[Cataract]
-    E2 --> F[Climate]
-    F --> G[Biome]
-    G --> H[LandCover]
-    H --> I[Habitability]
-    I --> J[CityTown]
-    J --> K[InterurbanRoad]
-    K --> L[Cultivation]
-    L --> M[VillagePlacement]
-    M --> N[VillageTrack]
-    N --> O[VillageCultivation]
-    O --> P[SettledGround]
-    P --> Q[Naming]
+The physical stages always run. `WorldConfig.model` then picks one of two settlement
+models: `organic`, the default, which derives the settlement hierarchy from haulage
+economics, or `classic`, which ranks hexes on habitability and places a configured number
+of cities, towns and villages. Both end in `SettledGround` and `Naming`.
 
-    A -.-> S(["WorldState<br/>hexes · rivers · river sides + corners<br/>roads · settlements"])
+```mermaid
+flowchart TB
+    subgraph PHYS["physical — always"]
+        direction LR
+        A[Elevation<br/><i>or ImageElevation<br/>if heightmap_path</i>] --> B[Erosion]
+        B --> C[TerrainClassification]
+        C --> D[WaterBodies]
+        D --> E[Hydrology]
+        E --> E2[Cataract]
+        E2 --> F[Climate]
+        F --> G[Biome]
+        G --> SO[Soil]
+        SO --> H[LandCover]
+        H --> I[Habitability]
+    end
+
+    subgraph ORG["organic — default"]
+        direction LR
+        OG[OffmapGate] --> CR[Crossing]
+        CR --> MK[Market]
+        MK --> LU[LandUse]
+        LU --> CP[CityPromotion]
+        CP --> RS2[Resource]
+        RS2 --> K1[InterurbanRoad]
+        K1 --> CH[Chokepoint]
+        CH --> P1[SettledGround]
+        P1 --> Q1[Naming]
+    end
+
+    subgraph CLS["classic"]
+        direction LR
+        J[CityTown] --> K[InterurbanRoad]
+        K --> L[Cultivation]
+        L --> M[VillagePlacement]
+        M --> N[VillageTrack]
+        N --> O[VillageCultivation]
+        O --> P[SettledGround]
+        P --> Q[Naming]
+    end
+
+    I --> OG
+    I --> J
+    Q1 -.-> S(["WorldState<br/>hexes · rivers · river sides + corners<br/>roads · settlements · gates · journeys"])
     Q -.-> S
 ```
+
+`organic` still runs the classic `InterurbanRoadStage` over its settlements, as an interim
+until trade roads replace it, and runs none of the three village stages: `Chokepoint` is
+its village tier. `Crossing` runs only in `organic`, so a `classic` world carries no ford
+or bridge-site tags, which is why the campaign layer asks for an organic world.
 
 ## What owns which quantity
 
@@ -174,7 +208,9 @@ computes. The short version:
 | ford, bridge, cataract, rapids side tags | Crossing, Cataract, roads | see [River model](#river-model) |
 | `moisture`, `temperature` | Climate | *after* hydrology — it reads which hexes sit beside a river |
 | `biome`, `land_cover` | Biome, LandCover; then LandUse and SettledGround | cover is the wild country; clearing opens it for ploughland, pasture and the ground under settlements |
-| settlements, roads | CityTown onward | |
+| off-map `gates` | OffmapGate | organic only |
+| settlements | Market, LandUse, CityPromotion, Resource, Chokepoint (organic); CityTown, VillagePlacement (classic) | |
+| roads, `road_edges`, `journeys` | InterurbanRoad; VillageTrack in classic | |
 | settlement and river names, `culture`, `etymology` | Naming | last in both models; placeholders until then |
 
 ## Structural notes
@@ -185,8 +221,12 @@ computes. The short version:
 - **`import-heightmap` runs only slot 0 plus `TerrainClassificationStage`** — no erosion.
   That omission is what makes it the faithful path: elevations are what the image says,
   where `generate` would renormalise them.
-- **The settlement block (CityTown → VillageCultivation) is order-load-bearing**: roads
-  and cultivation must exist before `VillagePlacementStage` will site villages.
+- **Both settlement blocks are order-load-bearing.** In `classic`, roads and cultivation
+  must exist before `VillagePlacementStage` will site villages. In `organic`, crossings
+  come before markets so a bridging point can draw one, land use founds the markets
+  `MarketStage` plants, cities are promoted before roads because population decides
+  traffic, and chokepoints come after roads because only the built network says which
+  crossings carry any. The comments in `default_stages` give the reason for each.
 - **The stage list lives in `worldgen/stages/__init__.py` and nowhere else**; the CLI and
   the tests both read it from there.
 - **`NamingStage` is last in both models, and must stay last.** Tier, role and population
