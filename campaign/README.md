@@ -116,18 +116,16 @@ what happened.
 
 ## Known
 
-**Reports are instantaneous.** Every formation reports to its superior the moment it sees
-anything, because there are no despatch riders yet. That is a stated interim rule rather
-than a leak — the reports are real, dated and attributed; they simply travel at infinite
-speed. Riders and delay are the next step, and nothing else about the model changes.
+**Some reports need no rider.** A commander hears at once about the formation they ride
+with, any formation whose column touches their own, and — once, as a seed — a formation
+they have never had word of, because they wrote the order of battle. Everything else
+arrives by despatch, hours late, or never (`observe.ts`, `despatch.ts`).
 
 **The whole world is sent to everybody**, which is now correct rather than wasteful, since
 the ground is public. It becomes a real cost again if terrain fog is ever turned on, and
 the fix is the same one: send the world once and patch it from the survey events.
 
-**A contact carries the observed unit's real id.** Nothing else goes with it — not its
-name, strength, arm or corps below the intelligence grade that earns them — but the id is
-stable, so two sightings hours apart can be correlated as the same formation, which the
-rules grade as top-level intelligence. Moving contacts from computed to reported, in the
-next step, is where that gets fixed: an id becomes the observer's label rather than the
-observed unit's.
+**A contact is filed under the observer's own label**, never the observed unit's id. A
+column kept in sight stays one contact; once it is lost and seen again it gets a new
+label, and second-hand word always does. Whether two marks are the same corps is the
+commander's judgement, which is what a patrol is for (`knowledge.ts`).
