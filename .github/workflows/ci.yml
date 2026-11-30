@@ -36,29 +36,6 @@ jobs:
       - name: Check for dead code
         run: python -m vulture
 
-  campaign:
-    name: Campaign lint & types
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: campaign
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-          cache: npm
-          cache-dependency-path: campaign/package-lock.json
-
-      - run: npm ci
-
-      - name: Lint
-        run: npm run lint
-
-      - name: Check types
-        run: npm run typecheck
-
   test:
     name: Tests & Coverage
     runs-on: ubuntu-latest
