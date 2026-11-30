@@ -50,14 +50,14 @@ def masked_json():
     if not (CAMPAIGN / "node_modules").is_dir():
         pytest.skip("campaign/node_modules is missing; run `npm --prefix campaign install`")
 
-    build = subprocess.run(
+    build = subprocess.run(  # noqa: PLW1510
         ["npm", "--prefix", str(CAMPAIGN), "run", "build"],
         capture_output=True,
         text=True,
     )
     assert build.returncode == 0, f"the TypeScript build failed:\n{build.stdout}\n{build.stderr}"
 
-    result = subprocess.run([node, str(BRIDGE), "6"], capture_output=True, text=True)
+    result = subprocess.run([node, str(BRIDGE), "6"], capture_output=True, text=True)  # noqa: PLW1510
     assert result.returncode == 0, f"masking failed:\n{result.stderr}"
     return json.loads(result.stdout)
 

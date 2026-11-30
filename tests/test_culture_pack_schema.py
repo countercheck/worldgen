@@ -161,7 +161,7 @@ def test_a_comment_in_a_pack_file_does_not_change_its_hash(tmp_path):
 
 
 def test_a_missing_folder_is_named(tmp_path):
-    with pytest.raises(CulturePackError, match="naming_pack_dirs: .* is not a folder"):
+    with pytest.raises(CulturePackError, match="naming_pack_dirs: .* is not a folder"):  # noqa: RUF043
         load_packs((str(tmp_path / "nowhere"),))
 
 

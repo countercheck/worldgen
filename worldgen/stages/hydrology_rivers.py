@@ -49,7 +49,7 @@ class HydrologyRivers:
     config: "WorldConfig"
     rng: np.random.Generator
 
-    def _route_on_corners(
+    def _route_on_corners(  # noqa: C901
         self,
         state: WorldState,
         inlets: list[HexCoord],
@@ -117,7 +117,7 @@ class HydrologyRivers:
         acc = drainage.acc
         # A lake that overflows has a river leaving it, however little spills over.
         outlets = [drainage.flow[n] for n in sorted(net.lake_hexes) if drainage.flow.get(n)]
-        streams = trace_streams(drainage, min_catchment, forced=outlets)
+        streams = trace_streams(drainage, min_catchment, forced=outlets)  # type: ignore[arg-type]
         max_acc = max((a for n, a in acc.items() if not is_lake_node(n)), default=1.0) or 1.0
 
         rivers: list[River] = []
@@ -156,7 +156,7 @@ class HydrologyRivers:
         state.river_corners = dict(corner_tags)
         _write_hex_catchments(hexes, land, sides, drainage, drain_of, max_acc, self.config)
 
-    def _build_rivers(
+    def _build_rivers(  # noqa: C901
         self,
         river_set: set[HexCoord],
         flow_dir: dict[HexCoord, HexCoord | None],
@@ -265,7 +265,7 @@ class HydrologyRivers:
         filled: dict[HexCoord, float],
         land: set[HexCoord],
         ocean: set[HexCoord],
-        lakes: set[HexCoord],
+        lakes: set[HexCoord] | frozenset[HexCoord],
         avoid: set[HexCoord],
         on_border: OnBorder,
     ) -> list[HexCoord]:
@@ -308,7 +308,7 @@ class HydrologyRivers:
         start: HexCoord,
         hexes: dict[HexCoord, "Hex"],
         ocean: set[HexCoord],
-        lakes: set[HexCoord],
+        lakes: set[HexCoord] | frozenset[HexCoord],
         on_border: OnBorder,
     ) -> list[HexCoord]:
         """Plain BFS over all hexes (land and water) to the nearest border or water-adjacent hex.
@@ -338,7 +338,7 @@ class HydrologyRivers:
                     queue.append(nbr)
         return []
 
-    def _ensure_lake_drainage(
+    def _ensure_lake_drainage(  # noqa: C901
         self,
         river_set: set[HexCoord],
         flow_dir: dict[HexCoord, HexCoord | None],
@@ -567,7 +567,7 @@ class HydrologyRivers:
             # than an actual, there being no shortage of water to evaporate off a lake —
             # and it comes from the same term the runoff model takes off the top of the
             # rain, so the basins and the rivers cannot disagree about the climate.
-            per_hex = self.config.pet_mm() / max(self.config.mean_precip_mm, 1e-9)
+            per_hex = self.config.pet_mm() / max(self.config.mean_precip_mm, 1e-9)  # type: ignore[operator, type-var]
             evaporation = self.config.endorheic_evaporation_scale * per_hex * len(component)
             if basin_inflow <= evaporation:
                 outlet_of.update(dict.fromkeys(component))

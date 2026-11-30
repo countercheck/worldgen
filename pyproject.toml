@@ -34,6 +34,11 @@ dev = [
     # 0.15.12 against CI 0.16.6, which added formatting of Python inside Markdown. Bump
     # this deliberately, in a commit that says so.
     "ruff==0.16.6",
+    # The same reasoning holds for the other two gates. A new mypy release in particular
+    # routinely finds errors the last one didn't.
+    "mypy==2.4.1",
+    "types-PyYAML",
+    "vulture==2.16",
 ]
 
 [project.scripts]
@@ -54,11 +59,74 @@ line-length = 100
 # excerpts readable as a table of pointers into the code. The snippets are also elided and
 # annotated rather than runnable, so formatting them as if they compiled is the wrong
 # default. `tests/test_docs.py` governs the docs by content instead.
-extend-exclude = ["*.md"]
+extend-exclude = ["*.md", "tools/vulture_whitelist.py"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B", "SIM"]
-ignore = ["E501"]
+# Static analysis is a gate with a baseline. Every finding that was already in the code
+# when a rule was turned on carries an inline `# noqa: <code>`. New code gets no such
+# allowance. RUF100 then flags any `noqa` that no longer suppresses anything, so the
+# baseline only ever shrinks: simplify a function and its `noqa` has to go with it.
+#
+#   C90   cyclomatic complexity (threshold below)
+#   S     security (bandit's rules)
+#   PERF  performance anti-patterns
+#   PIE, RET, RUF  assorted correctness and redundancy checks
+#   NPY   NumPy deprecations, the legacy global `np.random` state above all
+#   PLE, PLW  pylint's errors and warnings, not its style opinions
+select = [
+    "E", "F", "I", "UP", "B", "SIM",
+    "C90", "S", "PERF", "PIE", "RET", "RUF", "NPY", "PLE", "PLW",
+]
+ignore = [
+    "E501",
+    # `assert` is how the stages state their invariants, and how every test checks.
+    "S101",
+    # Flags any `random` use as weak cryptography. Nothing here is cryptographic, and
+    # all generation randomness is a seeded `numpy.random.Generator` anyway.
+    "S311",
+    # Ambiguous-unicode checks. The prose uses en dashes, multiplication signs and
+    # minus signs on purpose.
+    "RUF001", "RUF002", "RUF003",
+    # `zip(a, a[1:])` is the idiom throughout, and it works the same on lists and arrays.
+    "RUF007",
+]
+
+[tool.ruff.lint.mccabe]
+# 15 rather than ruff's default of 10. At 10, a third of the stages' `run` methods would
+# be flagged for nothing worse than a few guarded branches. At 15, what gets flagged is a
+# function worth splitting.
+max-complexity = 15
+
+[tool.ruff.lint.per-file-ignores]
+# Tests start subprocesses and open URLs on a server they started themselves on
+# localhost. That is what bandit's warnings are about, and it's harmless here.
+"tests/**" = ["S"]
+
+[tool.mypy]
+python_version = "3.11"
+files = ["worldgen"]
+# Type-check function bodies even where the signature has no annotations.
+check_untyped_defs = true
+# The ratchet. Errors that existed when mypy was introduced carry
+# `# type: ignore[<code>]`. Fix one and its ignore turns into an error of its own, so it
+# can't linger.
+warn_unused_ignores = true
+warn_redundant_casts = true
+# `tests/` is left out for now. Its helpers are mostly unannotated, and checking it
+# adds about 325 errors, all in test code.
+
+[[tool.mypy.overrides]]
+# No type information is published for these.
+module = ["numba", "numba.*", "opensimplex", "scipy", "scipy.*"]
+ignore_missing_imports = true
+
+[tool.vulture]
+paths = ["worldgen", "tools/vulture_whitelist.py"]
+# 60 is the lowest confidence vulture reports, so this catches everything it can find.
+# Its false positives (click commands, `do_GET`, dataclass fields read from YAML) live in
+# the whitelist. So does dead code that predates this check: regenerate the whitelist with
+# `vulture worldgen --make-whitelist`, and remove an entry once its code is gone.
+min_confidence = 60
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

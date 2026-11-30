@@ -37,7 +37,7 @@ def place_oases(state: WorldState, cfg, rng: np.random.Generator) -> list[HexCoo
         for c, h in hexes.items()
         if h.biome is Biome.DESERT and h.terrain_class is not TerrainClass.OPEN_WATER
     )
-    count = int(round(cfg.oasis_per_1000_km2 * len(desert) / 1000.0))
+    count = int(round(cfg.oasis_per_1000_km2 * len(desert) / 1000.0))  # noqa: RUF046
     if count == 0 or cfg.oasis_groundwater_mm <= 0.0:
         return []
 

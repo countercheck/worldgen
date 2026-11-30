@@ -100,7 +100,7 @@ def offmap_trade_flows(state: WorldState, cfg, rivers: Rivers) -> list[OffmapFlo
             (IMPORT, imports, per_gate * (1.0 - cfg.offmap_transit_share)),
             (TRANSIT, through, per_gate * cfg.offmap_transit_share),
         ):
-            weights = {c: w for c, w in weights.items() if w > 0.0}
+            weights = {c: w for c, w in weights.items() if w > 0.0}  # noqa: PLW2901
             norm = sum(weights.values())
             if norm <= 0.0 or out <= 0.0:
                 continue

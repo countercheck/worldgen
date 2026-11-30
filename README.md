@@ -530,6 +530,8 @@ worldgen generate --seed 42 --config ./my_world/config.json
 python3 -m pytest          # run tests
 python3 -m ruff check .    # lint
 python3 -m ruff format .   # format
+python3 -m mypy            # type check
+python3 -m vulture         # dead code
 ```
 
 Tests assert structural invariants rather than exact values (outputs are seed-dependent). Key invariants checked: rivers reach ocean, no accumulation decrease downstream, river paths are connected, same seed → same output.

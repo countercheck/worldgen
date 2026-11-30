@@ -7,7 +7,7 @@ load the whole plotting stack just to read a picture or a YAML file.
 
 import importlib
 
-__all__ = ["json_export", "svg_export", "png_export"]
+__all__ = ["json_export", "png_export", "svg_export"]
 
 
 def __getattr__(name: str):

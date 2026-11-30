@@ -53,7 +53,7 @@ def load_luminance(path) -> tuple[np.ndarray, np.ndarray | None]:
                 # A palette image keeps its transparency in a chunk, not a band, so
                 # `getbands()` would report no alpha and a PNG-8 stencil's transparent
                 # background would be read as its palette colour instead.
-                im = im.convert("RGBA")
+                im = im.convert("RGBA")  # type: ignore[assignment]  # noqa: PLW2901
             lum = _luminance(im, path)
             alpha = _alpha(im)
     except (FileNotFoundError, IsADirectoryError) as exc:

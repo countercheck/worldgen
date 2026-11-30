@@ -79,7 +79,7 @@ def test_every_corner_drains_downhill_to_somewhere(slope):
 def test_water_runs_only_between_land_hexes(slope):
     # A step along a side with water or the map edge on one hand would be a river drawn
     # along the shore or the frame.
-    net, drainage, _, land = slope
+    net, drainage, _, land = slope  # noqa: RUF059
     for node, nxt in drainage.flow.items():
         if nxt is None or is_lake_node(nxt):
             continue
@@ -135,7 +135,7 @@ def test_streams_are_chains_of_corners_ending_where_water_leaves_or_joins():
 
 
 def test_a_tributary_ends_on_the_trunk_and_the_trunk_carries_on():
-    net, drainage, _, _ = _drain(_world(_slope, water=SEA))
+    net, drainage, _, _ = _drain(_world(_slope, water=SEA))  # noqa: RUF059
     streams = trace_streams(drainage, threshold=2.0)
     ends = {p[-1] for p in streams.paths}
     junctions = {c for c, ups in streams.upstream.items() if len(ups) >= 2}
@@ -203,7 +203,7 @@ def test_a_stream_ends_at_an_open_lake_and_a_new_one_leaves_it():
 
 def test_a_closed_lake_is_where_its_water_stops():
     hexes = _world(_basin, water=SEA, lakes=LAKE)
-    net, drainage, sources, _ = _drain(hexes, closed=LAKE)
+    net, drainage, sources, _ = _drain(hexes, closed=LAKE)  # noqa: RUF059
     shore = {c for c in net.wet if any(h in LAKE for h in corner_hexes(c))}
     assert shore and shore <= net.terminal
     into_lake = sum(drainage.acc[c] for c in shore)

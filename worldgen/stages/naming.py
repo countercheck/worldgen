@@ -199,7 +199,7 @@ class NamingStage(GeneratorStage):
     def _languages(n: int, rng: np.random.Generator, taken: set[str] | None = None):
         """*n* languages, no two sharing a name, so a culture can be looked up by it."""
         taken = set(taken or ())
-        out = []
+        out = []  # type: ignore[var-annotated]
         while len(out) < n:
             lang = Language.generate(rng)
             if lang.name in taken:

@@ -167,7 +167,7 @@ export function parseOob(
     faction: string,
     superiorId: string,
     path: readonly string[],
-  ): void => {
+  ): void => { // eslint-disable-line complexity
     if (!isMapping(raw)) {
       at(path, copy.oob.notAMapping);
       return;
@@ -277,7 +277,7 @@ export function parseOob(
     return fallback;
   }
 
-  doc.sides.forEach((rawSide: unknown, i: number) => {
+  doc.sides.forEach((rawSide: unknown, i: number) => { // eslint-disable-line complexity
     const path = [copy.oob.side(i + 1)];
     if (!isMapping(rawSide)) {
       at(path, copy.oob.notAMapping);

@@ -89,7 +89,7 @@ def default_stages(model: str = "classic") -> tuple[type["GeneratorStage"], ...]
         from .offmap_gates import OffmapGateStage
         from .resources import ResourceStage
 
-        return physical + (
+        return physical + (  # noqa: RUF005
             # Where trade from beyond the map comes in, from the terrain alone: the roads
             # off the map leave by the easiest ground, and a city grows on the trade that
             # comes through them, so the gates are known before anything is sited.
@@ -139,7 +139,7 @@ def default_stages(model: str = "classic") -> tuple[type["GeneratorStage"], ...]
             NamingStage,
         )
 
-    return physical + (
+    return physical + (  # noqa: RUF005
         # Villages need roads and cultivation to exist before VillagePlacementStage will
         # site them, so this ordering is load-bearing, not incidental.
         CityTownStage,

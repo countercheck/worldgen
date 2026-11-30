@@ -27,6 +27,38 @@ jobs:
       - name: Check code formatting
         run: python -m ruff format --check .
 
+      # Errors from before these checks went in carry inline ignores, and the checks
+      # themselves flag any ignore that has stopped being needed. See the comments on
+      # `[tool.ruff.lint]`, `[tool.mypy]` and `[tool.vulture]` in pyproject.toml.
+      - name: Check types
+        run: python -m mypy
+
+      - name: Check for dead code
+        run: python -m vulture
+
+  campaign:
+    name: Campaign lint & types
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: campaign
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: campaign/package-lock.json
+
+      - run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Check types
+        run: npm run typecheck
+
   test:
     name: Tests & Coverage
     runs-on: ubuntu-latest

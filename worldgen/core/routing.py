@@ -43,9 +43,9 @@ try:
         return _numba.njit(cache=True)(fn)
 
 except ImportError:  # numba optional — fall back to pure Python
-    _numba = None  # type: ignore[assignment]
+    _numba = None
 
-    def _jit(fn):  # type: ignore[misc]
+    def _jit(fn):
         return fn
 
 
@@ -90,7 +90,7 @@ class Grid:
             ok = inside & valid[target]
             nbr[flat[ok], d] = target[ok]
         index = dict(zip(map(tuple, coords.tolist()), flat.tolist(), strict=True))
-        return cls(qmin, rmin, rspan, valid, nbr, index)
+        return cls(qmin, rmin, rspan, valid, nbr, index)  # type: ignore[arg-type]
 
     @property
     def size(self) -> int:

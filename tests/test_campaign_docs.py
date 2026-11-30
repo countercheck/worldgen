@@ -70,7 +70,7 @@ def test_every_worldgen_option_it_names_is_a_real_option(doc):
         real = {opt for param in command.params for opt in param.opts}
         for flag in re.findall(r"(--[a-z][a-z0-9-]*)", tail):
             if flag not in real:
-                wrong.append(f"{name} has no option {flag}")
+                wrong.append(f"{name} has no option {flag}")  # noqa: PERF401
 
     assert not wrong, "docs/CAMPAIGN.md types options that do not exist: " + "; ".join(wrong)
 

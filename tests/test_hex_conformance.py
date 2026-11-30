@@ -24,7 +24,7 @@ import pytest
 # part of the library. Importing it here keeps the fixture's definition in one place.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
-from gen_hex_fixture import FIXTURE, build  # noqa: E402
+from gen_hex_fixture import FIXTURE, build
 
 
 @pytest.fixture(scope="module")

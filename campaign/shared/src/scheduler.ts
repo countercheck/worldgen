@@ -421,7 +421,7 @@ function simulate(state: CampaignState, world: World, base: CampaignConfig, rng:
   };
 
   /** Move every rider, rolling for interception on each hex they enter. */
-  const rideTick = (tickEnd: number): void => {
+  const rideTick = (tickEnd: number): void => { // eslint-disable-line complexity
     // Columns stand still while riders move — marching comes after in the hour — so what
     // each formation watches is worked out once per tick rather than once per hex ridden.
     const zones = new Map<string, Set<HexKey>>();
@@ -748,7 +748,7 @@ function simulate(state: CampaignState, world: World, base: CampaignConfig, rng:
     atHours: number,
     budget: number,
     blocked: Set<string>,
-  ): boolean => {
+  ): boolean => { // eslint-disable-line complexity
     const unit = s.units.get(task.unitId);
     const head = unit?.column[0];
     if (unit === undefined || head === undefined) return false;
@@ -939,7 +939,7 @@ function simulate(state: CampaignState, world: World, base: CampaignConfig, rng:
    * off-road gets two thirds of the way into one and banks the rest. What it cannot do is
    * arrive at half past — there is no half past.
    */
-  const marchHour = (started: Task, atHours: number, blocked: Set<string>): void => {
+  const marchHour = (started: Task, atHours: number, blocked: Set<string>): void => { // eslint-disable-line complexity
     let task = started;
     const unit0 = s.units.get(task.unitId);
     if (unit0 === undefined) return;
@@ -1174,7 +1174,7 @@ function simulate(state: CampaignState, world: World, base: CampaignConfig, rng:
 
   // ---- the loop ---------------------------------------------------------
 
-  const run = (opts: AdvanceOptions): void => {
+  const run = (opts: AdvanceOptions): void => { // eslint-disable-line complexity
     // Whole hours, always. A referee who asks for two and a half gets two — there is no
     // half hour for the extra to happen in, and rounding up would run the clock past what
     // they asked for.

@@ -324,7 +324,7 @@ export function projectWorld(raw: unknown): unknown {
 }
 
 /** Parse a `world.json` document. Throws `WorldParseError` on anything malformed. */
-export function parseWorld(raw: unknown): World {
+export function parseWorld(raw: unknown): World { // eslint-disable-line complexity
   if (typeof raw !== 'object' || raw === null) fail('world.json: expected an object');
   const d = raw as Record<string, unknown>;
 

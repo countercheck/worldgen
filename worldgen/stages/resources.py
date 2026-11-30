@@ -449,7 +449,7 @@ class ResourceStage(GeneratorStage):
             # nobody could feed.
             for s, n in senders:
                 s.population += n
-            return
+            return None
         self._found(state, coord, SettlementTier.VILLAGE, role, people, kind, index)
         return (coord, people, role)
 

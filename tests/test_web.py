@@ -397,7 +397,7 @@ def test_a_map_past_the_cap_is_refused(width, height, ok):
     if ok:
         check_size(config, 200)
     else:
-        with pytest.raises(ValueError, match="width|height"):
+        with pytest.raises(ValueError, match="width|height"):  # noqa: RUF043
             check_size(config, 200)
 
 

@@ -216,7 +216,7 @@ def test_an_unknown_version_is_rejected_by_name(tmp_path):
     data["version"] = "3.0"
     path.write_text(json.dumps(data))
 
-    with pytest.raises(ValueError, match="Supported: 2.0"):
+    with pytest.raises(ValueError, match="Supported: 2.0"):  # noqa: RUF043
         json_export.load(path)
 
 

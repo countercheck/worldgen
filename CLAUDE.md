@@ -18,7 +18,24 @@ python3 -m pytest          # run tests, in parallel (pytest-xdist, one worker pe
 python3 -m pytest -n0      # in sequence, for --pdb or ordered output
 python3 -m ruff check .    # lint
 python3 -m ruff format .   # format
+python3 -m mypy            # type check (worldgen/ only)
+python3 -m vulture         # dead code
+cd campaign && npm run lint && npm run typecheck
 ```
+
+## Static analysis
+
+ruff (complexity at 15, security, NumPy and assorted bug rules), mypy, vulture, and
+eslint/tsc for `campaign/` all gate CI and the pre-commit hook. Findings that predate a
+check are a **baseline** held in inline suppressions: `# noqa: <code>`,
+`# type: ignore[<code>]`, `// eslint-disable-line complexity`, and the "Baseline" sections
+of `tools/vulture_whitelist.py`. Each tool flags a suppression that has stopped being
+needed, so the baseline can only shrink.
+
+- Never add a suppression to get new code through. Fix the finding instead. The one
+  exception is a genuine false positive, and then the comment says why.
+- If you fix a baselined finding, delete its suppression in the same change.
+- The baseline is tech debt. Shrinking it follows the same issue process as other debt.
 
 ## Architecture (never violate)
 
@@ -84,8 +101,9 @@ Tracked as GitHub issues labelled `tech-debt`, not in a file in the repo. The pi
 
 ## Pre-commit checks
 
-The pre-commit hook runs `ruff check`, `ruff format --check` and `pytest` before every
-commit. It is tracked at `.githooks/pre-commit`; install it once after cloning:
+The pre-commit hook runs `ruff check`, `ruff format --check`, `mypy`, `vulture` and
+`pytest` before every commit. It also runs the campaign's eslint and tsc when the
+commit touches `campaign/`. It is tracked at `.githooks/pre-commit`; install it once after cloning:
 
 ```bash
 git config core.hooksPath .githooks

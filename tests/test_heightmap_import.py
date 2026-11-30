@@ -211,7 +211,7 @@ def _dense_reference(a, m, axis=0):
         for px in range(n):
             weights[cell, px] = max(0.0, min(px + 1, hi) - max(px, lo))
         weights[cell] /= weights[cell].sum()
-    return np.moveaxis((weights @ a.reshape(n, -1)).reshape((m,) + a.shape[1:]), 0, axis)
+    return np.moveaxis((weights @ a.reshape(n, -1)).reshape((m,) + a.shape[1:]), 0, axis)  # noqa: RUF005
 
 
 @pytest.mark.parametrize("n,m", [(10, 3), (3, 10), (7, 7), (1, 5), (5, 1), (100, 37)])
@@ -363,7 +363,7 @@ def test_coast_falloff_keeps_the_waterline_through_erosion(tmp_path):
     from worldgen.stages.erosion import ErosionStage
 
     w, h = 64, 56
-    yy, xx = np.mgrid[0:h, 0:w]
+    yy, xx = np.mgrid[0:h, 0:w]  # noqa: RUF059
     path = _save(tmp_path, np.where(xx < w * 0.75, 255, 0).astype(np.uint8), "west.png")
 
     cfg = WorldConfig(

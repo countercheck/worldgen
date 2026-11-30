@@ -25,7 +25,7 @@ from worldgen.core.hex_grid import (
 )
 
 SIZE = 10.0
-HEXES = hex_range((0, 0), 4) + [(-7, 3), (5, -9), (11, 2)]
+HEXES = hex_range((0, 0), 4) + [(-7, 3), (5, -9), (11, 2)]  # noqa: RUF005
 
 
 def _drawn_corner(coord, k):

@@ -284,8 +284,8 @@ class CityPromotionStage(GeneratorStage):
                 break
 
             promoted.append(best)
-            absorbed[best] = best_take
-            for other, taken in best_take.items():
+            absorbed[best] = best_take  # type: ignore[assignment]
+            for other, taken in best_take.items():  # type: ignore[union-attr]
                 remaining[other] = max(0.0, remaining.get(other, 0.0) - taken)
 
         return promoted, absorbed
@@ -593,7 +593,7 @@ class CityPromotionStage(GeneratorStage):
             # import, which landed it, and for transit what its road tolls may come out of.
             left = 0.0 if imported else volume - taken
             routes.append(
-                [*origin, *dest, round(volume, 3), flow.kind, round(left, 3)]
+                [*origin, *dest, round(volume, 3), flow.kind, round(left, 3)]  # noqa: RUF005
                 + [[list(h) for h in flow.path]]
             )
 

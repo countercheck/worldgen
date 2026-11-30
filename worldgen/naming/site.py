@@ -225,7 +225,7 @@ class Site:
         self.specifics[key] = self.specifics.get(key, 0.0) + weight
 
 
-def read_site(
+def read_site(  # noqa: C901
     hexes: dict[HexCoord, Hex],
     settlement: Settlement,
     hill_relief_m: float,

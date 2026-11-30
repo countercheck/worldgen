@@ -58,7 +58,7 @@ def test_exactly_zero_at_the_limit():
 
 
 def test_monotone_decreasing_between():
-    values = [usable_fraction(c / 10, 10.0) for c in range(0, 101)]
+    values = [usable_fraction(c / 10, 10.0) for c in range(101)]
     assert values == sorted(values, reverse=True)
     assert all(0.0 <= v <= 1.0 for v in values)
 
@@ -280,7 +280,7 @@ def test_fishery_rim_does_not_mutate_its_input():
 
 def test_gather_weights_by_distance():
     hexes = _strip(5)
-    owner, cost = allocate_catchments(hexes, [(0, 0)], 10.0, WorldConfig())
+    owner, cost = allocate_catchments(hexes, [(0, 0)], 10.0, WorldConfig())  # noqa: RUF059
     values = dict.fromkeys(hexes, 1.0)
 
     near = gather(values, {(1, 0): (0, 0)}, {(1, 0): 1.0}, 10.0)

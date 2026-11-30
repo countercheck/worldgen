@@ -80,7 +80,7 @@ const FIELDS = ['startHour', 'latestHour', 'maxHoursOnRoad'] as const;
  * `cfg` is the campaign's with the referee's daylight in it, for the dawn a blank step-off
  * hour means.
  */
-export function standingOrdersProblems(raw: unknown, cfg: CampaignConfig): string[] {
+export function standingOrdersProblems(raw: unknown, cfg: CampaignConfig): string[] { // eslint-disable-line complexity
   const shape = 'standing orders are a step-off hour, an hour to be off the road, and hours on it';
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return [shape];
   const fields = raw as Record<string, unknown>;

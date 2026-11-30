@@ -31,7 +31,7 @@ def soil_value(soil: SoilQuality | None, cfg) -> float:
         SoilQuality.ARABLE: cfg.food_arable_value,
         SoilQuality.MARGINAL: cfg.food_marginal_value,
         SoilQuality.GRAZING: cfg.food_grazing_value,
-    }.get(soil, 0.0)
+    }.get(soil, 0.0)  # type: ignore[arg-type]
 
 
 def potential_food(hx, cfg) -> float:
