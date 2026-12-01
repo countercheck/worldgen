@@ -92,6 +92,8 @@ export const CODES = {
   WHITE_WATER_UNBRIDGED: 'white_water_unbridged',
   /** A battle declared across a river nobody can cross: they observe, they do not fight. */
   RIVER_BETWEEN_FORCES: 'river_between_forces',
+  /** A level only hunger or the referee puts a formation on: starving. */
+  FORCED_ONLY: 'forced_only',
   NO_CROSSING: 'no_crossing',
   MARCH_LIMIT: 'march_limit',
   NIGHT_MOVE: 'night_move',

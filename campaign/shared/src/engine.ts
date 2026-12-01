@@ -22,6 +22,7 @@
 import { type Commander, ridersOf, wouldCycle } from './commander.js';
 import { DEFAULT_CONFIG, type CampaignConfig } from './config.js';
 import { riverBetween } from './crossing.js';
+import { cascadeOf, combatUse } from './discipline.js';
 import { mayWriteTo, planRide, type DespatchBody } from './despatch.js';
 import { planMarch, roadHoursEnding } from './movement.js';
 import { advance, despatchNow } from './scheduler.js';
@@ -183,7 +184,30 @@ export type Command =
       readonly kind: 'set_standing_orders';
       readonly unitId: string;
       readonly orders: StandingOrders | null;
-    };
+    }
+  /**
+   * Put a formation on a ration or ammunition level: half rations, strict ammunition.
+   *
+   * With `cascade` (the default) it reaches every subordinate formation physically
+   * attached to it as well — see `cascadeOf`. A commander may give it only to the formation
+   * they ride with, and the server holds them to that and to the cascade; anyone further
+   * off gets it by despatch.
+   */
+  | {
+      readonly kind: 'set_discipline';
+      readonly unitId: string;
+      /** The kind of supply, by id: `food`. */
+      readonly supply: string;
+      readonly level: string;
+      readonly cascade?: boolean;
+    }
+  /**
+   * Referee: this formation fought for this many hours.
+   *
+   * By hand until combat exists. One command rather than a stat edit, so the log says a
+   * fight happened rather than that a number changed.
+   */
+  | { readonly kind: 'record_combat'; readonly unitId: string; readonly hours: number };
 
 export type CommandKind = Command['kind'];
 
@@ -211,6 +235,7 @@ const REFEREE_ONLY: ReadonlySet<CommandKind> = new Set([
   'declare_battle',
   'end_battle',
   'set_daylight',
+  'record_combat',
   // Tasks are the referee's, always. A commander writes prose; turning prose into a
   // march is the adjudication this whole design exists to keep in human hands.
   'set_task',
@@ -497,6 +522,32 @@ export function check(
       requireUnit(cmd.unitId);
       if (cmd.orders !== null) {
         for (const m of standingOrdersProblems(cmd.orders, cfg)) v.push(hard(CODES.MALFORMED, m));
+      }
+      break;
+
+    case 'set_discipline': {
+      requireUnit(cmd.unitId);
+      const kind = cfg.supplyKinds[cmd.supply];
+      if (kind === undefined || !Object.hasOwn(cfg.supplyKinds, cmd.supply)) {
+        v.push(hard(CODES.MALFORMED, `${cmd.supply} is not a kind of supply this campaign uses`));
+      } else if (!Object.hasOwn(kind.disciplines, cmd.level)) {
+        v.push(
+          hard(
+            CODES.MALFORMED,
+            `${cmd.level} is not a level of ${cmd.supply}: ${Object.keys(kind.disciplines).join(', ')}`,
+          ),
+        );
+      } else if (kind.disciplines[cmd.level]!.forcedOnly) {
+        // Soft: hunger puts a division on it, and a referee may. Nobody orders it.
+        v.push(soft(CODES.FORCED_ONLY, `no commander puts their troops on ${cmd.level}`));
+      }
+      break;
+    }
+
+    case 'record_combat':
+      requireUnit(cmd.unitId);
+      if (!Number.isFinite(cmd.hours) || cmd.hours <= 0 || cmd.hours > 24) {
+        v.push(hard(CODES.MALFORMED, 'hours of fighting must be more than 0 and at most 24'));
       }
       break;
 
@@ -986,6 +1037,34 @@ export function decide(
       return [
         { kind: 'daylight_set', sunriseHour: cmd.sunriseHour, sunsetHour: cmd.sunsetHour },
       ];
+
+    case 'set_discipline': {
+      const kind = cfg.supplyKinds[cmd.supply]!;
+      const unitIds =
+        cmd.cascade === false ? [cmd.unitId] : cascadeOf(state, cfg, cmd.unitId);
+      return [
+        {
+          kind: 'discipline_set',
+          supply: cmd.supply,
+          // The kind's own default is written as null: the unit then follows the kind.
+          level: cmd.level === kind.defaultDiscipline ? null : cmd.level,
+          unitIds,
+        },
+      ];
+    }
+
+    case 'record_combat': {
+      const unit = state.units.get(cmd.unitId)!;
+      return [
+        {
+          kind: 'combat_fought',
+          unitId: cmd.unitId,
+          hours: cmd.hours,
+          used: combatUse(cfg.supplyKinds, unit, cmd.hours),
+          fatigue: cmd.hours * cfg.combatFatiguePerHour,
+        },
+      ];
+    }
 
     case 'set_standing_orders':
       return [

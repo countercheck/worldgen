@@ -52,6 +52,7 @@ import { REFEREE, type EventPayload, type LoggedEvent } from './events.js';
 import { key, type Hex, type HexKey } from './hex.js';
 import { recoveries } from './hexstock.js';
 import { midnight } from './midnight.js';
+import { rationMarchFatigue } from './discipline.js';
 import { fileSightings } from './knowledge.js';
 import {
   hasRested,
@@ -512,13 +513,27 @@ function simulate(state: CampaignState, world: World, base: CampaignConfig, rng:
    * them their own consequences — a die that destroys or recoils them — rather than a
    * share of the column's exhaustion.
    */
-  const charge = (unitId: string, atHours: number, fromMarching: number, fromNight: number): void => {
+  const charge = (
+    unitId: string,
+    atHours: number,
+    fromMarching: number,
+    fromNight: number,
+    fromRations = 0,
+  ): void => {
     const unit = s.units.get(unitId);
     if (unit !== undefined && isPatrol(unit)) return;
-    const total = fromMarching + fromNight;
+    const total = fromMarching + fromNight + fromRations;
     if (total <= 0) return;
     clockTo(atHours);
-    emit({ kind: 'fatigue_accrued', unitId, atHours, fatigue: total, fromMarching, fromNight });
+    emit({
+      kind: 'fatigue_accrued',
+      unitId,
+      atHours,
+      fatigue: total,
+      fromMarching,
+      fromNight,
+      ...(fromRations > 0 ? { fromRations } : {}),
+    });
   };
 
   /**
@@ -1016,6 +1031,7 @@ function simulate(state: CampaignState, world: World, base: CampaignConfig, rng:
           atHours,
           marchFatigueBetween(cfg, unit, unit.hoursMarchedToday, unit.hoursMarchedToday + budget),
           nightFatigue(cfg, atHours, atHours + budget),
+          rationMarchFatigue(cfg.supplyKinds, unit, budget),
         );
         closedUp.delete(unit.id);
         moved = true;
@@ -1050,6 +1066,7 @@ function simulate(state: CampaignState, world: World, base: CampaignConfig, rng:
         atHours,
         marchFatigueBetween(cfg, unit, before, before + spent),
         nightFatigue(cfg, atHours, atHours + spent),
+        rationMarchFatigue(cfg.supplyKinds, unit, spent),
       );
 
       budget -= spent;

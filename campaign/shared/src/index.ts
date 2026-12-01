@@ -15,6 +15,7 @@ export * from './commander.js';
 export * from './config.js';
 export * from './crossing.js';
 export * from './despatch.js';
+export * from './discipline.js';
 export * from './engine.js';
 export * from './events.js';
 export * from './fatigue.js';

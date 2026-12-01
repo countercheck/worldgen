@@ -293,7 +293,8 @@ table is charged, not here.
 
 ## Combat hours, by hand
 
-Until combat exists the referee enters it: `combat_fought { unitId, hours }`. It charges
+Until combat exists the referee enters it: `record_combat { unitId, hours }`, logged as
+`combat_fought` with what it used. It charges
 `perCombatHour` kinds at the unit's ammunition discipline and adds VdA's +1 fatigue an
 hour. One command rather than a stat edit, so the log says *a fight happened* rather
 than *a number changed*.
@@ -311,14 +312,17 @@ than *a number changed*.
 
 ## Discipline orders
 
-- `discipline_set { unitId, kind, level }`. Referee, or the commander riding with the
-  unit.
+- `set_discipline { unitId, supply, level, cascade }`, logged as `discipline_set` with
+  every formation it reached. Referee, or the commander riding with the unit; the server
+  holds a commander to their own formation, always cascades, and refuses `starving`.
+  The engine treats a forced-only level as a soft violation, so the referee can impose it.
 - **Cascade:** set by a commander, it reaches the formation they ride with and every
   subordinate formation **physically attached** to it. Attached means columns touching,
   the same test that makes despatches free between neighbours. It passes on through
   touching subordinates in turn. A division detached two hours down the road is not
   attached, and needs the order by rider like any other. Peers are never reached, even
-  when touching.
+  when touching. Subordinate means the chain of command — formations ridden by commanders
+  who answer to one riding with this formation — not `parentUnitId`, which marks a patrol.
 - **Reminders:** every `UnitReport` carries the disciplines that are not the default,
   and the commander's formations panel shows them beside the days.
 

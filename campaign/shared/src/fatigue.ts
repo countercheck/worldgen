@@ -31,6 +31,7 @@
 
 import { catchupHours } from './column.js';
 import type { CampaignConfig } from './config.js';
+import { restRecovery } from './discipline.js';
 import { maxMorale, type Unit } from './unit.js';
 
 /**
@@ -137,7 +138,9 @@ export function campDay(
   cfg: CampaignConfig,
   unit: Unit,
 ): { fatigue: number; morale: number; recoveredTroops: number; missing: number; ill: number } {
-  const fatigue = Math.min(Math.max(0, unit.fatigue), cfg.campFatigueRecoveryPerDay);
+  // Below full rations a rest gives nothing back; generous rations give a little more.
+  const shed = cfg.campFatigueRecoveryPerDay * restRecovery(cfg.supplyKinds, unit);
+  const fatigue = Math.min(Math.max(0, unit.fatigue), shed);
   // Up to the ceiling and never past it, nor back down to it: a referee who has set a
   // morale above it has said something a camp has no business undoing.
   const ceiling = maxMorale(unit, cfg.maxMorale);

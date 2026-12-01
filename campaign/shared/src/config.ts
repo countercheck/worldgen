@@ -299,6 +299,8 @@ export interface CampaignConfig {
    * friendly province.
    */
   readonly forageConfiscates: boolean;
+  /** Fatigue an hour of fighting costs, on top of what it uses up. The rules' +1. */
+  readonly combatFatiguePerHour: number;
   /**
    * The share of its food a ravaged hex gets back in a month, by month, January first.
    *
@@ -479,6 +481,7 @@ export const DEFAULT_CONFIG: CampaignConfig = {
   forageYieldMultiplier: 5,
   forageReach: { march: 0, rest: 1, occupation: 3, battle: null, rout: null },
   forageConfiscates: true,
+  combatFatiguePerHour: 1,
   //                J  F  M  A    M    J    J    A    S    O    N  D
   recoveryPerMonth: [0, 0, 0, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0, 0],
   startDate: '1815-06-01',

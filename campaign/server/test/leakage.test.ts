@@ -715,6 +715,33 @@ describe('authorisation', () => {
     expect((await viewAs(f, f.wellington)).body).not.toContain('maxHoursOnRoad');
   });
 
+  it('lets a commander put their own formation on half rations, and no further', async () => {
+    const send = (command: Command) =>
+      f.app.inject({
+        method: 'POST',
+        url: `/api/campaigns/${f.id}/commands`,
+        headers: { 'x-campaign-token': f.ney },
+        payload: { command },
+      });
+    // Aimed at the subordinate's division: held to their own. Kellermann's is miles off,
+    // not attached, so the order does not reach it either — that goes by rider.
+    const res = await send({
+      kind: 'set_discipline',
+      unitId: 'red-2',
+      supply: 'food',
+      level: 'half',
+      cascade: false,
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    const units = (await viewAs(f, f.referee)).json().units as { id: string; disciplines: object }[];
+    const disciplines = Object.fromEntries(units.map((u) => [u.id, u.disciplines]));
+    expect(disciplines['red-1']).toEqual({ food: 'half' });
+    expect(disciplines['red-2']).toEqual({});
+
+    // Nobody orders their troops to starve, whatever the campaign's strictness.
+    expect((await send({ kind: 'set_discipline', unitId: 'red-1', supply: 'food', level: 'starving' })).statusCode).toBe(403);
+  });
+
   it('keeps the sun the referee’s', async () => {
     const res = await f.app.inject({
       method: 'POST',

@@ -2355,3 +2355,25 @@ describe('ravaged country at midnight', () => {
     );
   });
 });
+
+describe('marching hungry', () => {
+  const run = (disciplines: Record<string, string>) => {
+    const red = unit('red-1', 'red', { q: 5, r: 5 }, { disciplines });
+    const state = stateFrom({ units: [red], tasks: [marchTo(red, { q: 15, r: 5 }, 6, { q: 6, r: 5 })] });
+    return advance(state, world, cfg, clean, { hours: 8 }).payloads.flatMap((p) =>
+      p.kind === 'fatigue_accrued' ? [p] : [],
+    );
+  };
+
+  it('charges half rations half a point an hour on the road, and full rations nothing', () => {
+    expect(run({}).every((p) => p.fromRations === undefined)).toBe(true);
+    const hungry = run({ food: 'half' });
+    const fed = run({});
+    const extra = hungry.reduce((a, p) => a + (p.fromRations ?? 0), 0);
+    const hours = hungry.reduce((a, p) => a + (p.fromRations ?? 0) / 0.5, 0);
+    expect(extra).toBeGreaterThan(0);
+    expect(hours).toBeLessThanOrEqual(8);
+    const total = (ps: typeof fed) => ps.reduce((a, p) => a + p.fatigue, 0);
+    expect(total(hungry) - total(fed)).toBeCloseTo(extra);
+  });
+});

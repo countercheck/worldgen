@@ -603,6 +603,33 @@ export function reduce(state: CampaignState, event: LoggedEvent): CampaignState 
       // hours, and fatigue starts again at a rest, whenever that falls.
       return { ...s, clockHours: Math.max(s.clockHours, p.toHours) };
 
+    case 'discipline_set': {
+      let next = s;
+      for (const id of p.unitIds) {
+        const unit = next.units.get(id);
+        if (unit === undefined) continue;
+        const disciplines = { ...unit.disciplines };
+        if (p.level === null) delete disciplines[p.supply];
+        else disciplines[p.supply] = p.level;
+        next = withUnit(next, { ...unit, disciplines });
+      }
+      return next;
+    }
+
+    case 'combat_fought': {
+      const unit = s.units.get(p.unitId);
+      if (unit === undefined) return s;
+      const supplies = { ...unit.supplies };
+      for (const [k, used] of Object.entries(p.used)) {
+        supplies[k] = Math.max(0, (supplies[k] ?? 0) - used);
+      }
+      return withUnit(s, {
+        ...unit,
+        supplies,
+        fatigue: Math.min(100, Math.max(0, unit.fatigue + p.fatigue)),
+      });
+    }
+
     case 'day_supplied': {
       const unit = s.units.get(p.unitId);
       if (unit === undefined) return s;

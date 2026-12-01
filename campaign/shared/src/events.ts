@@ -332,6 +332,8 @@ export type EventPayload =
       /** Split out so the log says what it was for rather than only how much. */
       readonly fromMarching: number;
       readonly fromNight: number;
+      /** What short rations added to the march: hungry men fall out sooner. */
+      readonly fromRations?: number;
     }
   /**
    * A formation has finished making camp, and its days of rest are counted from here.
@@ -391,6 +393,26 @@ export type EventPayload =
       readonly short: Readonly<Record<string, number>>;
       readonly moraleChange: number;
       readonly fatigueChange: number;
+    }
+  /**
+   * These formations are now on this level of a kind of supply. Null: the kind's default.
+   *
+   * The formations are listed, not worked out on replay, because who an order reached
+   * depends on where everyone was standing when it was given.
+   */
+  | {
+      readonly kind: 'discipline_set';
+      readonly supply: string;
+      readonly level: string | null;
+      readonly unitIds: readonly string[];
+    }
+  /** A fight, entered by the referee: what it used up and the fatigue it cost. */
+  | {
+      readonly kind: 'combat_fought';
+      readonly unitId: string;
+      readonly hours: number;
+      readonly used: Readonly<Record<string, number>>;
+      readonly fatigue: number;
     }
   /** Midnight: foragers took the growers' own food, and this is what each hex has left. */
   | {

@@ -456,6 +456,18 @@ export async function buildApp(opts: AppOptions = {}): Promise<FastifyInstance> 
           return reply.code(403).send({ error: 'you have no formation to give orders to' });
         }
         command = { ...command, unitId: own };
+      } else if (command.kind === 'set_discipline') {
+        // The same: their own formation and those attached to it. A level only hunger or
+        // the referee imposes is refused outright, whatever the campaign's strictness.
+        const own = store.state(auth.campaign.id).commanders.get(auth.role.id)?.unitId;
+        if (own === undefined) {
+          return reply.code(403).send({ error: 'you have no formation to give orders to' });
+        }
+        const kinds = auth.campaign.config.supplyKinds;
+        if (kinds[command.supply]?.disciplines[command.level]?.forcedOnly === true) {
+          return reply.code(403).send({ error: `no commander puts their troops on ${command.level}` });
+        }
+        command = { ...command, unitId: own, cascade: true };
       } else if (command.kind !== 'send_despatch' && command.kind !== 'write_to_referee') {
         return reply.code(403).send({ error: 'a commander may only write' });
       } else {
