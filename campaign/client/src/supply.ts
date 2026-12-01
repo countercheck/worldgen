@@ -6,7 +6,15 @@
  * the roster and a report agree on what "5.2 days" means.
  */
 
-import { measureOf, type SupplyStatus } from '@campaign/shared';
+import {
+  disciplineOf,
+  measureOf,
+  supplyDice,
+  supplyStatuses,
+  type Supplied,
+  type SupplyKinds,
+  type SupplyStatus,
+} from '@campaign/shared';
 
 import { copy, prettify } from './copy.js';
 
@@ -31,4 +39,18 @@ export function supplyText(s: SupplyStatus): string {
     ? `${amount(s.remaining)} ${measureName(s)}`.trim()
     : copy.supply.unending;
   return s.level === s.kind.defaultDiscipline ? counted : `${counted} · ${levelName(s.level)}`;
+}
+
+/**
+ * What a formation's supply is worth at the start of a battle: each kind's fullness, scored
+ * and rounded as the rules do, plus what each kind's level adds — half rations, free fire.
+ */
+export function battleDice(kinds: SupplyKinds, s: Supplied): number {
+  const statuses = supplyStatuses(kinds, s);
+  const fills = Object.fromEntries(statuses.map((x) => [x.kind.id, x.fill]));
+  const levels = statuses.reduce(
+    (sum, x) => sum + disciplineOf(x.kind, x.level).combatDice,
+    0,
+  );
+  return supplyDice(kinds, fills) + levels;
 }

@@ -17,6 +17,7 @@ export const NETWORKS_ONLY: MapLayers = {
   rivers: true,
   crossings: true,
   ports: false,
+  foraged: false,
 };
 
 export function LayerControls({

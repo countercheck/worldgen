@@ -57,6 +57,21 @@ export const prettyOrDash = (s: string | null): string => (s === null ? '—' : 
 /** `1 hex`, `4 hexes`. The one plural the console needs often enough to centralise. */
 export const hexes = (n: number): string => `${n} ${n === 1 ? 'hex' : 'hexes'}`;
 
+const MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
 export const copy = {
   // -------------------------------------------------------------------------
   // Getting in
@@ -249,6 +264,7 @@ export const copy = {
       rivers: 'Rivers',
       crossings: 'Fords and bridges',
       ports: 'Ports and ferries',
+      foraged: 'Foraged country',
     } as Record<string, string>,
     networks: 'Roads and rivers only',
     everything: 'Everything',
@@ -273,6 +289,9 @@ export const copy = {
   clock: {
     /** `Day 3, 14:00`. The reader's unit, as against the engine's hour count. */
     dayHour: (day: number, time: string): string => `Day ${day}, ${time}`,
+    /** `18 June 1815`: the calendar date, which is what the harvest goes by. */
+    date: (day: number, month: number, year: number): string =>
+      `${day} ${MONTHS[month - 1] ?? month} ${year}`,
     now: 'now',
     minutesAgo: (minutes: number): string => `${minutes} min ago`,
     hoursAgo: (hours: string): string => `${hours} h ago`,
@@ -785,6 +804,40 @@ export const copy = {
     editAmount: (name: string, measure: string, level: string): string =>
       `${name}, ${measure} on ${level}`,
     editCap: (name: string, measure: string): string => `${name}, ${measure} a soldier carries`,
+    /** What the formation's supply is worth in a battle, as the rules read it at the start. */
+    dice: 'Supply in battle',
+    diceValue: (n: number): string =>
+      n === 0 ? 'no effect' : `${n > 0 ? '+' : '−'}${Math.abs(n)} ${Math.abs(n) === 1 ? 'die' : 'dice'}`,
+    diceHint: 'Each kind scored by how full it is, added, rounded away from zero',
+    /** Starving, and what it goes back to once fed. */
+    forced: (level: string, back: string): string =>
+      `On ${level} — back to ${back} once it can be fed in full.`,
+    garrison: 'Garrison of',
+    garrisonHint: 'Its food is not counted while the town can keep every garrison posted there',
+
+    // The orders panel: rations and ammunition.
+    ordersHeading: 'Rations and ammunition',
+    blurbOwn: 'For the formation you ride with, and every formation of yours touching it.',
+    blurbReferee: 'Any formation. Passed down, it reaches every subordinate touching it.',
+    passDown: 'Pass down to attached formations',
+    give: 'Give the order',
+    forcedNote: 'Starving men are not put on rations: the order takes effect once they are fed.',
+
+    // The referee's: fighting, and garrisons.
+    refereeHeading: 'Fighting and garrisons',
+    foughtFor: 'Hours of fighting',
+    recordFight: 'Record the fight',
+    fightBlurb: 'Uses ammunition at the formation’s level and adds the rules’ fatigue an hour.',
+    post: 'Post as garrison',
+    recall: 'Recall the garrison',
+    notInTown: 'Not standing in a town or village.',
+    postedIn: (town: string): string => `Garrison of ${town}.`,
+
+    // The referee's queue.
+    low: (name: string, left: string): string => `${name}: ${left} left.`,
+    disengage: 'Starving: must disengage.',
+    surrender: 'Starving and broken: surrenders.',
+    cannotFight: (names: string): string => `Out of ${names.toLowerCase()}: cannot fight.`,
   },
 
   // -------------------------------------------------------------------------

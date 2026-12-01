@@ -135,6 +135,10 @@ button.home:hover {
   color: inherit;
 }
 
+.clock-date {
+  margin-left: 0.5em;
+}
+
 .clock {
   margin-left: auto;
   color: var(--muted);

@@ -140,10 +140,20 @@ export interface MapLayers {
   readonly rivers: boolean;
   readonly crossings: boolean;
   readonly ports: boolean;
+  /** Country foragers have stripped: what is left of its food. */
+  readonly foraged: boolean;
 }
 
 /** The overlays, in the order a control lists them. */
-export const OVERLAYS = ['names', 'settlements', 'roads', 'rivers', 'crossings', 'ports'] as const;
+export const OVERLAYS = [
+  'names',
+  'settlements',
+  'roads',
+  'rivers',
+  'crossings',
+  'ports',
+  'foraged',
+] as const;
 export type Overlay = (typeof OVERLAYS)[number];
 
 /** Everything on, over the terrain: the map as it was before there were layers. */
@@ -155,6 +165,7 @@ export const ALL_LAYERS: MapLayers = {
   rivers: true,
   crossings: true,
   ports: true,
+  foraged: true,
 };
 
 /** Paper and water, for reading the road and river networks with nothing behind them. */
@@ -854,7 +865,30 @@ function drawBattleGround(
   ctx.restore();
 }
 
-/** Everything that follows the cursor. Redrawn every frame; must stay cheap. *//** Everything that follows the cursor. Redrawn every frame; must stay cheap. */
+/**
+ * Country foragers have stripped, darker the less is left.
+ *
+ * A brown wash, the colour of a field taken down to stubble — no faction's, because a
+ * ravaged hex is the farmers' loss whoever did it. Only hexes below whole are in the map,
+ * so this stays a handful of fills however large the world.
+ */
+function drawForaged(
+  ctx: CanvasRenderingContext2D,
+  view: View,
+  stock: ReadonlyMap<HexKey, number> | undefined,
+): void {
+  if (stock === undefined || stock.size === 0) return;
+  ctx.save();
+  for (const [k, left] of stock) {
+    const [q, r] = k.split(',').map(Number);
+    ctx.fillStyle = `rgba(110,72,30,${(0.55 * (1 - Math.max(0, Math.min(1, left)))).toFixed(3)})`;
+    hexPath(ctx, toScreen({ q: q!, r: r! }, view), view.size * 0.96);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+/** Everything that follows the cursor. Redrawn every frame; must stay cheap. */
 export function drawOverlay(
   ctx: CanvasRenderingContext2D,
   view: View,
@@ -873,9 +907,14 @@ export function drawOverlay(
     plans?: readonly Plan[] | undefined;
     /** Ground being fought over. */
     battle?: ReadonlySet<HexKey> | undefined;
+    /** What is left of foraged country, for hexes below whole. Empty when the layer is off. */
+    foraged?: ReadonlyMap<HexKey, number> | undefined;
   },
 ): void {
   ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+
+  // Under the battle, which is the more urgent thing to see on the same ground.
+  drawForaged(ctx, view, opts.foraged);
 
   // Under everything. A battlefield is ground, not a thing standing on it, and the
   // formations in the fighting have to stay readable over the top of it.

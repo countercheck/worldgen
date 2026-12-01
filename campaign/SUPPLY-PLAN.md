@@ -344,10 +344,21 @@ than *a number changed*.
 
 ## Display
 
-Copy in `copy.ts`. The unit panel and every report show, per kind: days or hours
-remaining, the discipline when not default, and the combat dice it is worth. The referee
-sees hex stock state as a map layer. A commander sees stock only for hexes their own
-formations stand on: the farms they have stripped, not the enemy's.
+Copy in `copy.ts`. Built in step 8:
+
+- **Unit panel:** per kind, days or hours left with the level when it is not the usual
+  one; `Supply in battle` (band dice plus each level's dice); a starving note naming the
+  level it goes back to; the town it garrisons.
+- **Rations and ammunition panel:** a commander's for the formation they ride with (no
+  `starving`, always passed down); the referee's for any formation, with a pass-down
+  switch.
+- **Fighting and garrisons panel** (referee): record hours of fighting; post or recall a
+  garrison.
+- **Decision queue:** `supply_low` says the kind and what is left; `enemy_contact` adds the
+  starving or out-of-ammunition rule.
+- **Map:** a `Foraged country` layer, a brown wash darker the less is left. The view sends
+  every ravaged hex to the referee, and to a commander only those they can see.
+- **Clock:** the calendar date beside the day and hour.
 
 ---
 

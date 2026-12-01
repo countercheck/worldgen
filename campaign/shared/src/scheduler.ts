@@ -52,6 +52,7 @@ import { REFEREE, type EventPayload, type LoggedEvent } from './events.js';
 import { key, type Hex, type HexKey } from './hex.js';
 import { recoveries } from './hexstock.js';
 import { midnight } from './midnight.js';
+import { measureOf } from './supply.js';
 import { contactSupply, rationMarchFatigue } from './discipline.js';
 import { fileSightings } from './knowledge.js';
 import {
@@ -1220,9 +1221,11 @@ function simulate(state: CampaignState, world: World, base: CampaignConfig, rng:
         if (night.drawn.length > 0) emit({ kind: 'hex_stock_drawn', hexes: night.drawn });
         for (const l of night.levels) emit({ kind: 'discipline_forced', ...l });
         for (const l of night.low) {
+          const kind = cfg.supplyKinds[l.kind];
           raise('supply_low', commanderOf(s, l.unitId)?.id ?? null, l.unitId, hourStart, {
             kind: l.kind,
             remaining: l.remaining,
+            measure: kind === undefined ? null : measureOf(kind),
           });
         }
         const recovered = recoveries(cfg, s, hourStart);
