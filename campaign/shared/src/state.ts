@@ -131,6 +131,14 @@ export interface CampaignState {
    * whole is the world's, not state — see `hexstock.ts`.
    */
   readonly hexStock: ReadonlyMap<HexKey, number>;
+  /**
+   * Divisions on a garrison posting, keyed by unit id, to the settlement's hex.
+   *
+   * A posting rather than a kind of unit: any division can be put into a town and taken out
+   * again. While the town can feed it, its food is not tracked — it has its own stores and
+   * an arrangement with the townspeople. See `midnight.ts`.
+   */
+  readonly postings: ReadonlyMap<string, HexKey>;
 }
 
 const EMPTY_WORLD: WorldRef = {
@@ -165,6 +173,7 @@ export const EMPTY_STATE: CampaignState = {
   daylight: null,
   standingOrders: new Map(),
   hexStock: new Map(),
+  postings: new Map(),
 };
 
 const withUnit = (s: CampaignState, unit: Unit): CampaignState => ({
@@ -313,15 +322,34 @@ export function reduce(state: CampaignState, event: LoggedEvent): CampaignState 
 
     // Units, patrols, reports and edits written before supply had kinds carry
     // `provisions` and `equipment`; `upgradeSupplied` reads those the same way every time.
-    case 'unit_added':
-      return withUnit(s, upgradeSupplied(p.unit));
+    case 'unit_added': {
+      // `garrison` was a kind of unit before it was a posting. An old log's garrison is an
+      // infantry division posted to the town it was raised in.
+      const wasGarrison = (p.unit.kind as string) === 'garrison';
+      const unit = upgradeSupplied(wasGarrison ? { ...p.unit, kind: 'infantry' as const } : p.unit);
+      const added = withUnit(s, unit);
+      return wasGarrison && unit.column[0] !== undefined
+        ? { ...added, postings: new Map(s.postings).set(unit.id, key(unit.column[0])) }
+        : added;
+    }
 
     case 'unit_removed': {
       const units = new Map(s.units);
       units.delete(p.unitId);
       const standingOrders = new Map(s.standingOrders);
       standingOrders.delete(p.unitId);
-      return { ...s, units, standingOrders };
+      const postings = new Map(s.postings);
+      postings.delete(p.unitId);
+      return { ...s, units, standingOrders, postings };
+    }
+
+    case 'garrison_posted':
+      return { ...s, postings: new Map(s.postings).set(p.unitId, p.hex) };
+
+    case 'garrison_recalled': {
+      const postings = new Map(s.postings);
+      postings.delete(p.unitId);
+      return { ...s, postings };
     }
 
     case 'clock_advanced':

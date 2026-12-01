@@ -394,6 +394,10 @@ export type EventPayload =
       readonly moraleChange: number;
       readonly fatigueChange: number;
     }
+  /** Referee: this division is the garrison of the settlement on this hex. */
+  | { readonly kind: 'garrison_posted'; readonly unitId: string; readonly hex: HexKey }
+  /** It is not any more: recalled, or ordered to march. */
+  | { readonly kind: 'garrison_recalled'; readonly unitId: string }
   /**
    * These formations are now on this level of a kind of supply. Null: the kind's default.
    *

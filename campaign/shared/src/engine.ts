@@ -207,7 +207,15 @@ export type Command =
    * By hand until combat exists. One command rather than a stat edit, so the log says a
    * fight happened rather than that a number changed.
    */
-  | { readonly kind: 'record_combat'; readonly unitId: string; readonly hours: number };
+  | { readonly kind: 'record_combat'; readonly unitId: string; readonly hours: number }
+  /**
+   * Referee: post this division as the garrison of the settlement it stands in.
+   *
+   * Only a division: anything smaller is a picket, and pickets are not tracked. Marching it
+   * anywhere ends the posting.
+   */
+  | { readonly kind: 'post_garrison'; readonly unitId: string }
+  | { readonly kind: 'recall_garrison'; readonly unitId: string };
 
 export type CommandKind = Command['kind'];
 
@@ -236,6 +244,8 @@ const REFEREE_ONLY: ReadonlySet<CommandKind> = new Set([
   'end_battle',
   'set_daylight',
   'record_combat',
+  'post_garrison',
+  'recall_garrison',
   // Tasks are the referee's, always. A commander writes prose; turning prose into a
   // march is the adjudication this whole design exists to keep in human hands.
   'set_task',
@@ -543,6 +553,27 @@ export function check(
       }
       break;
     }
+
+    case 'post_garrison': {
+      const u = requireUnit(cmd.unitId);
+      if (u === undefined) break;
+      const head = u.column[0];
+      if (head === undefined || hexAt(world, head)?.settlementName == null) {
+        v.push(hard(CODES.MALFORMED, `${u.name} is not standing in a town or village`));
+      } else if (state.postings.has(u.id)) {
+        v.push(hard(CODES.MALFORMED, `${u.name} is already a garrison`));
+      } else if (isPatrol(u) || !isDivision(u)) {
+        v.push(soft(CODES.NOT_A_DIVISION, `only a division can be a garrison; anything smaller is a picket`));
+      }
+      break;
+    }
+
+    case 'recall_garrison':
+      requireUnit(cmd.unitId);
+      if (!state.postings.has(cmd.unitId)) {
+        v.push(hard(CODES.MALFORMED, `${cmd.unitId} is not a garrison`));
+      }
+      break;
 
     case 'record_combat':
       requireUnit(cmd.unitId);
@@ -859,7 +890,13 @@ export function decide(
         complete: next === undefined,
         viaIndex: 0,
       };
-      return [{ kind: 'task_set', task }];
+      // Marching a garrison out ends its posting, written down so the log says so.
+      return [
+        ...(state.postings.has(cmd.unitId)
+          ? [{ kind: 'garrison_recalled' as const, unitId: cmd.unitId }]
+          : []),
+        { kind: 'task_set', task },
+      ];
     }
 
     case 'set_formation': {
@@ -1052,6 +1089,14 @@ export function decide(
         },
       ];
     }
+
+    case 'post_garrison':
+      return [
+        { kind: 'garrison_posted', unitId: cmd.unitId, hex: key(state.units.get(cmd.unitId)!.column[0]!) },
+      ];
+
+    case 'recall_garrison':
+      return [{ kind: 'garrison_recalled', unitId: cmd.unitId }];
 
     case 'record_combat': {
       const unit = state.units.get(cmd.unitId)!;

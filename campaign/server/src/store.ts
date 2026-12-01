@@ -571,6 +571,7 @@ export function serialise(state: CampaignState): string {
     daylight: state.daylight,
     standingOrders: [...state.standingOrders],
     hexStock: [...state.hexStock],
+    postings: [...state.postings],
   });
 }
 
@@ -610,6 +611,7 @@ export function deserialise(json: string): CampaignState {
     daylight?: Daylight | null;
     standingOrders?: [string, StandingOrders][];
     hexStock?: [string, number][];
+    postings?: [string, string][];
   };
 
   return {
@@ -629,6 +631,8 @@ export function deserialise(json: string): CampaignState {
         // reducer reads an old `unit_added`, so a snapshot and a replay agree.
         upgradeSupplied({
           ...u,
+          // Garrison was a kind before it was a posting; see `postings` below.
+          kind: (u.kind as string) === 'garrison' ? 'infantry' : u.kind,
           formationChange: u.formationChange ?? null,
           parentUnitId: u.parentUnitId ?? null,
         }),
@@ -662,6 +666,13 @@ export function deserialise(json: string): CampaignState {
     daylight: d.daylight ?? null,
     standingOrders: new Map(d.standingOrders ?? []),
     hexStock: new Map(d.hexStock ?? []),
+    // An old snapshot's garrisons are posted to where they stand, as the reducer does.
+    postings: new Map([
+      ...d.units
+        .filter((u) => (u.kind as string) === 'garrison' && u.column[0] !== undefined)
+        .map((u): [string, string] => [u.id, `${u.column[0]!.q},${u.column[0]!.r}`]),
+      ...(d.postings ?? []),
+    ]),
   };
 }
 

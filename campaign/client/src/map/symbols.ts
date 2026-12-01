@@ -166,19 +166,11 @@ function drawBranch(
 
   switch (kind) {
     case 'infantry':
-    case 'garrison':
       ctx.moveTo(x - halfW, y - halfH);
       ctx.lineTo(x + halfW, y + halfH);
       ctx.moveTo(x + halfW, y - halfH);
       ctx.lineTo(x - halfW, y + halfH);
       ctx.stroke();
-      if (kind === 'garrison') {
-        // A bar beneath the cross: troops holding a place rather than manoeuvring.
-        ctx.beginPath();
-        ctx.moveTo(x - halfW, y + halfH * 1.15);
-        ctx.lineTo(x + halfW, y + halfH * 1.15);
-        ctx.stroke();
-      }
       return;
 
     case 'cavalry':

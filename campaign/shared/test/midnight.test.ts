@@ -195,9 +195,9 @@ describe('foraging', () => {
   });
 
   it('reaches as far as config says, and not at all in battle', () => {
-    expect(forageHexes(cfg, occupying)).toHaveLength(37);
-    expect(forageHexes(cfg, resting)).toHaveLength(7);
-    expect(forageHexes(cfg, at('battle', [{ q: 30, r: 30 }]))).toEqual([]);
+    expect(forageHexes(thin, cfg, occupying)).toHaveLength(37);
+    expect(forageHexes(thin, cfg, resting)).toHaveLength(7);
+    expect(forageHexes(thin, cfg, at('battle', [{ q: 30, r: 30 }]))).toEqual([]);
   });
 
   it('finds nothing without the trait', () => {

@@ -19,7 +19,7 @@
 #   commander:    required. The officer riding with it; every formation has one.
 #   at:           required. Where it stands: {q: <number>, r: <number>}.
 #   kind:         optional, default infantry. One of:
-#                   infantry, cavalry, hq, artillery_reserve, garrison, convoy
+#                   infantry, cavalry, hq, artillery_reserve, convoy
 #   strength:     optional, default 5000. Paper strength, in troops.
 #                 infantry, cavalry and artillery_reserve are divisions, and the rules
 #                 want one at least 4000 strong. A strict campaign (the default) refuses

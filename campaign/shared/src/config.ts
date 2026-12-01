@@ -43,11 +43,9 @@ export const DEFAULT_SPEEDS: SpeedTable = {
   hq: { highway: 5, road: 5, off_road: 3, bad_going: 1 },
   courier: { highway: 10, road: 10, off_road: 6, bad_going: 2 },
   convoy: { highway: 1, road: 1, off_road: 2 / 3, bad_going: 1 / 3 },
-  // The rules give no row for these. Artillery moves with the guns, so it takes the
-  // infantry rate; a garrison cannot manoeuvre at all until collected, and its rate is
-  // only ever used if a referee marches one anyway.
+  // The rules give no row for this. Artillery moves with the guns, so it takes the
+  // infantry rate.
   artillery_reserve: { highway: 3, road: 3, off_road: 2, bad_going: 1 },
-  garrison: { highway: 3, road: 3, off_road: 2, bad_going: 1 },
 };
 
 /** Traits that shift march speed, in km/h. */
@@ -299,6 +297,13 @@ export interface CampaignConfig {
    * friendly province.
    */
   readonly forageConfiscates: boolean;
+  /**
+   * How many soldiers a town keeps fed, per townsperson, without their food being counted.
+   *
+   * A judgement: a town of ten thousand billets and feeds a garrison of five. Past it, the
+   * garrison eats like any other formation, and its foragers strip the country around.
+   */
+  readonly garrisonPerResident: number;
   /** Fatigue an hour of fighting costs, on top of what it uses up. The rules' +1. */
   readonly combatFatiguePerHour: number;
   /**
@@ -365,7 +370,6 @@ export const DEFAULT_KIND_DEFAULTS: Readonly<
   cavalry: { marchSpeedKmh: 5, spacingM: 3 },
   hq: { marchSpeedKmh: 5, spacingM: 1 },
   artillery_reserve: { marchSpeedKmh: 3, spacingM: 3 },
-  garrison: { marchSpeedKmh: 3, spacingM: 0.5 },
   convoy: { marchSpeedKmh: 1, spacingM: 3 },
 };
 
@@ -387,7 +391,6 @@ export const DEFAULT_FATIGUE_CLASS: Readonly<Record<UnitKind, FatigueClass>> = {
   cavalry: 'cavalry',
   hq: 'cavalry',
   artillery_reserve: 'infantry',
-  garrison: 'infantry',
   convoy: 'infantry',
 };
 
@@ -482,6 +485,7 @@ export const DEFAULT_CONFIG: CampaignConfig = {
   forageReach: { march: 0, rest: 1, occupation: 3, battle: null, rout: null },
   forageConfiscates: true,
   combatFatiguePerHour: 1,
+  garrisonPerResident: 0.5,
   //                J  F  M  A    M    J    J    A    S    O    N  D
   recoveryPerMonth: [0, 0, 0, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0, 0],
   startDate: '1815-06-01',

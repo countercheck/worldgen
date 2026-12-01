@@ -94,6 +94,8 @@ export const CODES = {
   RIVER_BETWEEN_FORCES: 'river_between_forces',
   /** A level only hunger or the referee puts a formation on: starving. */
   FORCED_ONLY: 'forced_only',
+  /** Something only a division may be, asked of a brigade or a patrol. */
+  NOT_A_DIVISION: 'not_a_division',
   NO_CROSSING: 'no_crossing',
   MARCH_LIMIT: 'march_limit',
   NIGHT_MOVE: 'night_move',

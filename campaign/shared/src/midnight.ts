@@ -22,12 +22,14 @@
  *    this morning, goes to the referee's queue.
  *
  * Patrols are left out: twenty troopers live off the country and their parent's wagons,
- * and the rules give them no supply of their own.
+ * and the rules give them no supply of their own. So is a garrison its town can feed —
+ * see `fedByTowns`.
  */
 
 import type { CampaignConfig } from './config.js';
 import { occupied } from './column.js';
-import { hexRange, key, type HexKey } from './hex.js';
+import { key, type HexKey } from './hex.js';
+import { lookOut } from './recon.js';
 import { hexYield, stockState } from './hexstock.js';
 import type { CampaignState } from './state.js';
 import { disciplineOf, remaining, type SupplyKind } from './supply.js';
@@ -77,6 +79,7 @@ type MidnightConfig = Pick<
   | 'forageYieldMultiplier'
   | 'footprint'
   | 'maxMorale'
+  | 'garrisonPerResident'
 >;
 
 const byDay = (k: SupplyKind): number => k.consumption.perDay ?? 0;
@@ -90,23 +93,55 @@ export function dayNeed(kind: SupplyKind, u: Unit): number {
 }
 
 /** Every hex a formation's foraging parties reach, or none if it does not forage. */
-export function forageHexes(cfg: MidnightConfig, u: Unit): HexKey[] {
+export function forageHexes(world: World, cfg: MidnightConfig, u: Unit): HexKey[] {
   if (isPatrol(u) || !u.traits.includes('foraging')) return [];
   const reach = cfg.forageReach[u.formation];
   if (reach === null || reach === undefined || reach < 0) return [];
   const out = new Set<HexKey>();
   for (const c of occupied(u, 'road', cfg.footprint)) {
-    for (const h of hexRange(c, reach)) out.add(key(h));
+    // Not across a river nobody can cross: the parties cannot get over to the farms.
+    for (const k of lookOut(world, c, reach)) out.add(k);
   }
   return [...out].sort();
 }
 
 const byId = (a: Unit, b: Unit): number => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
+/**
+ * Garrisons a town is feeding tonight, whose food is not counted.
+ *
+ * Every division posted to a settlement and still standing in it counts against what the
+ * town can keep: `garrisonPerResident` soldiers a townsperson. While all of them together
+ * are under it, none is counted. Over it, all of them eat as any other formation does —
+ * from the wagons and their foragers — and the country round the town pays for it.
+ */
+export function fedByTowns(
+  world: World,
+  cfg: Pick<CampaignConfig, 'garrisonPerResident'>,
+  s: Pick<CampaignState, 'postings' | 'units'>,
+): Set<string> {
+  const byTown = new Map<HexKey, Unit[]>();
+  for (const [unitId, hex] of s.postings) {
+    const u = s.units.get(unitId);
+    // A posting whose division has been moved off the town by hand is not one any more.
+    if (u === undefined || u.column[0] === undefined || key(u.column[0]) !== hex) continue;
+    byTown.set(hex, [...(byTown.get(hex) ?? []), u]);
+  }
+  const out = new Set<string>();
+  for (const [hex, posted] of byTown) {
+    const town = world.settlements.find((t) => key(t.coord) === hex);
+    const room = (town?.population ?? 0) * cfg.garrisonPerResident;
+    const mouths = posted.reduce((a, u) => a + Math.max(0, u.paperStrength), 0);
+    if (mouths <= room) for (const u of posted) out.add(u.id);
+  }
+  return out;
+}
+
 /** What midnight does to every formation, and to the country they stand in. */
 export function midnight(world: World, cfg: MidnightConfig, s: CampaignState): Midnight {
   const kinds = Object.values(cfg.supplyKinds).filter((k) => byDay(k) > 0);
-  const units = [...s.units.values()].filter((u) => !isPatrol(u)).sort(byId);
+  const fed = fedByTowns(world, cfg, s);
+  const units = [...s.units.values()].filter((u) => !isPatrol(u) && !fed.has(u.id)).sort(byId);
 
   // ---- what each hex has -----------------------------------------------------------
   // Only the hex's own food can be found.
@@ -114,7 +149,7 @@ export function midnight(world: World, cfg: MidnightConfig, s: CampaignState): M
   const need = new Map<string, number>();
   const tiers = new Map<HexKey, { surplus: number; reserve: number; whole: number; state: number }>();
   for (const u of units) {
-    const hexes = forageHexes(cfg, u).filter((k) => world.hexes.has(k));
+    const hexes = forageHexes(world, cfg, u).filter((k) => world.hexes.has(k));
     const want = kinds
       .filter((k) => k.forage?.from === HEX_FOOD)
       .reduce((sum, k) => sum + dayNeed(k, u), 0);

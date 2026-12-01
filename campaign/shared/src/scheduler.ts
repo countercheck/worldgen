@@ -63,7 +63,7 @@ import {
   unitSpeedKmh,
 } from './movement.js';
 import { campBreak, campDay, marchFatigueBetween, nightFatigue } from './fatigue.js';
-import { detectionDice, reconZone, spottedBy, type Sighting } from './recon.js';
+import { detectionDice, exposedHexes, reconZone, spottedBy, type Sighting } from './recon.js';
 import { ones, type Rng } from './rng.js';
 import { configAt, reduce, type CampaignState } from './state.js';
 import { standingHoursLeft } from './standing.js';
@@ -324,7 +324,7 @@ function simulate(state: CampaignState, world: World, base: CampaignConfig, rng:
   const interception = (d: Despatch, at: Hex, atHours: number): boolean => {
     const k = key(at);
     const enemies = [...s.units.values()]
-      .filter((u) => u.faction !== d.faction && occupied(u, 'road', cfg.footprint).some((c) => key(c) === k))
+      .filter((u) => u.faction !== d.faction && exposedHexes(world, cfg, u).some((c) => key(c) === k))
       .sort((a, b) => (a.id < b.id ? -1 : 1));
     if (enemies.length === 0) return false;
 

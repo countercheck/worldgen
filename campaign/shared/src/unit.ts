@@ -14,7 +14,7 @@
 import type { Hex } from './hex.js';
 import type { SupplyKinds } from './supply.js';
 
-export type UnitKind = 'infantry' | 'cavalry' | 'hq' | 'artillery_reserve' | 'garrison' | 'convoy';
+export type UnitKind = 'infantry' | 'cavalry' | 'hq' | 'artillery_reserve' | 'convoy';
 
 /** Every kind, in the order a form offers them. */
 export const UNIT_KINDS: readonly UnitKind[] = [
@@ -22,7 +22,6 @@ export const UNIT_KINDS: readonly UnitKind[] = [
   'cavalry',
   'hq',
   'artillery_reserve',
-  'garrison',
   'convoy',
 ];
 
@@ -346,7 +345,7 @@ export const emptySupplies = (u: Unit, kinds: SupplyKinds): string[] =>
  * Whether this unit is a division for rules that distinguish one.
  *
  * Courier interception and patrol contact both add a die "if the enemy is a division",
- * and garrisons and convoys are neither. Nor is a patrol: twenty troopers ride as cavalry
+ * and a headquarters or a convoy is not. A garrison is a division on a posting, so it is. Nor is a patrol: twenty troopers ride as cavalry
  * and would otherwise pass the kind test, which would hand a picket the die the rules give
  * to the division it was detached from.
  */
@@ -430,6 +429,5 @@ export const KIND_DEFAULTS: Readonly<
   cavalry: { marchSpeedKmh: 5, spacingM: 3 },
   hq: { marchSpeedKmh: 5, spacingM: 1 },
   artillery_reserve: { marchSpeedKmh: 3, spacingM: 3 },
-  garrison: { marchSpeedKmh: 3, spacingM: 0.5 },
   convoy: { marchSpeedKmh: 1, spacingM: 3 },
 };

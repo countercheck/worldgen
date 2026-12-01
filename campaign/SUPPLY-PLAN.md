@@ -301,12 +301,19 @@ than *a number changed*.
 
 ## Garrisons
 
-- A garrison is a **division on a garrison posting** at a settlement — a task, not a
-  unit kind. **The `garrison` unit kind is retired**; existing ones migrate to infantry
-  on a posting.
-- Under the settlement's capacity, its food is not tracked: it has its own stores and
-  an arrangement with the town. It still counts against the capacity.
-- Over capacity it falls back to ordinary accounting, and the town is ravaged.
+- A garrison is a **division on a garrison posting** at a settlement, not a unit kind.
+  **The `garrison` unit kind is retired**: an old log's or snapshot's garrison reads as
+  infantry posted where it stands. The posting is its own state (`CampaignState.postings`,
+  unit → town hex), not a march task, because tasks are marches. `post_garrison` and
+  `recall_garrison` are the referee's. Marching a garrison out recalls it, in the log.
+  Only a division may be posted; anything smaller is a picket (soft, so the referee can
+  insist).
+- A town keeps `garrisonPerResident` soldiers per townsperson (0.5, a judgement). While
+  every garrison posted there is under that together, none of their food is tracked: they
+  have their own stores and an arrangement with the town.
+- Over capacity all of them fall back to ordinary accounting, wagons and foragers, and the
+  country round the town is ravaged the usual way.
+- A posting whose division has been moved off the town by hand no longer counts.
 - Besieged with no stores: surrenders the day after food runs out (VdA, sieges). The siege
   arrives with combat; the rule is recorded here so the field exists.
 
@@ -373,6 +380,11 @@ the zone. So the division sees to the zone's edges, and an enemy entering any he
 the zone has found it. With no fighting value, it must then disengage. Its recon zone
 is the occupation zone, not footprint plus one, and a Scout division adds its usual hex
 beyond the edge. Contact and exposure read the zone too.
+
+Built: `reconZone` reads the zone (radius = occupation's forage reach, so the zone it
+forages, sees and is found in cannot drift apart), and `exposedHexes` is what an enemy's
+recon and a rider's interception test against. Forage reach, the zone and recon all stop
+at a river nobody can cross.
 
 **Despatches stay at headquarters.** They are sent and received where the staff is, so
 the "columns touching" test for free despatches and the ration cascade reads the
