@@ -393,5 +393,21 @@ touching column: they arrive within a fraction of an hour, which is not worth ti
 
 ## Open questions
 
-None left. The harvest split was a stale comment in worldgen: the code gives the growers
+Raised 2026-12-01, after step 6, to revisit:
+
+- **Billeting.** Only a posted garrison gets a town's food. A division camped in or
+  marching through a town gets nothing for it, and a town hex has few growers, so it
+  forages *worse* than farmland. Should any formation billet in a settlement up to its
+  capacity, with garrisons first?
+- **Ravaging.** Only taking the growers' reserve ravages. The surplus is a daily flow, so
+  a division can take a hex's surplus (×5 for the barns) every day forever at no cost.
+  Should the barns be a stock that empties, with ravaging as what happens once they are
+  gone?
+- **When rations are spent.** Everything happens at midnight, for the whole day, where
+  the formation stands at midnight. A column that marched through rich country all day
+  and halted on a moor at 23:00 forages the moor. Alternatives: charge by the hour where
+  the formation actually is, or at the hour it makes camp. Step 7 (starving when food
+  hits zero) depends on this.
+
+Settled: the harvest split was a stale comment in worldgen. The code gives the growers
 `1 − s` of the yield, and the comment now says so.
