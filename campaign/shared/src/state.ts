@@ -124,6 +124,13 @@ export interface CampaignState {
   readonly daylight: Daylight | null;
   /** When each formation's head may be on the road, keyed by unit id. Absent: no limits. */
   readonly standingOrders: ReadonlyMap<string, StandingOrders>;
+  /**
+   * What is left of the country's food, 0 to 1, for hexes foraged below whole.
+   *
+   * Sparse: a hex nobody has touched is absent, and absent is whole. What a hex yields when
+   * whole is the world's, not state — see `hexstock.ts`.
+   */
+  readonly hexStock: ReadonlyMap<HexKey, number>;
 }
 
 const EMPTY_WORLD: WorldRef = {
@@ -157,6 +164,7 @@ export const EMPTY_STATE: CampaignState = {
   battle: new Set(),
   daylight: null,
   standingOrders: new Map(),
+  hexStock: new Map(),
 };
 
 const withUnit = (s: CampaignState, unit: Unit): CampaignState => ({
@@ -594,6 +602,16 @@ export function reduce(state: CampaignState, event: LoggedEvent): CampaignState 
       // Midnight no longer hands a column its day back: the cap reads the last twenty-four
       // hours, and fatigue starts again at a rest, whenever that falls.
       return { ...s, clockHours: Math.max(s.clockHours, p.toHours) };
+
+    case 'hexes_recovered': {
+      const hexStock = new Map(s.hexStock);
+      for (const r of p.hexes) {
+        // Whole again is the same as never touched, so it leaves the map.
+        if (r.state >= 1) hexStock.delete(r.hex);
+        else hexStock.set(r.hex, Math.max(0, r.state));
+      }
+      return { ...s, hexStock };
+    }
 
     case 'unit_rested': {
       const unit = s.units.get(p.unitId);

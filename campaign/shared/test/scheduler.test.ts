@@ -42,6 +42,7 @@ function flatWorld(size = 40): World {
         biome: 'grassland',
         riverFlow: 0,
         catchmentKm2: 0,
+        ruralPopulation: 0,
         settlementName: null,
         tags: new Set<string>(),
         roadConnections: [],
@@ -69,6 +70,7 @@ function flatWorld(size = 40): World {
       crossingReliefM: 60,
       meanPrecipMm: 800,
       model: 'organic',
+      marketableSurplusFraction: 0.4,
     },
   };
 }
@@ -2309,5 +2311,44 @@ describe('resting in camp', () => {
     const state = stateFrom({ units: [patrol] });
     const { payloads } = advance(state, world, cfg, clean, { hours: 49 });
     expect(kinds(payloads).filter((k) => k.startsWith('camp_'))).toEqual([]);
+  });
+});
+
+describe('ravaged country at midnight', () => {
+  const red = unit('red-1', 'red', { q: 5, r: 5 });
+  const ravaged = (): CampaignState => ({
+    ...stateFrom({ units: [red] }),
+    hexStock: new Map([
+      ['5,5', 0.5],
+      ['20,20', 0.5],
+    ]),
+  });
+  const recovered = (payloads: readonly EventPayload[]) =>
+    payloads.flatMap((p) => (p.kind === 'hexes_recovered' ? [p.hexes] : []));
+
+  it('recovers in a good month, except where an army is standing on it', () => {
+    const { payloads } = advance(ravaged(), world, cfg, clean, { hours: 20 });
+    expect(recovered(payloads)).toEqual([[{ hex: '20,20', state: 0.5 + 0.2 / 30 }]]);
+    // Written straight after midnight, so the day it belongs to is the one it follows.
+    expect(kinds(payloads).indexOf('hexes_recovered')).toBe(kinds(payloads).indexOf('day_rolled') + 1);
+  });
+
+  it('recovers nothing in a lean month', () => {
+    const winter = { ...cfg, startDate: '1815-12-01' };
+    expect(recovered(advance(ravaged(), world, winter, clean, { hours: 20 }).payloads)).toEqual([]);
+  });
+
+  it('comes back whole and no further, and is then forgotten', () => {
+    const nearly: CampaignState = { ...ravaged(), hexStock: new Map([['20,20', 0.999]]) };
+    const { payloads } = advance(nearly, world, cfg, clean, { hours: 20 });
+    expect(recovered(payloads)).toEqual([[{ hex: '20,20', state: 1 }]]);
+    expect(fold(nearly, payloads).hexStock.size).toBe(0);
+  });
+
+  it('writes nothing when nothing is ravaged', () => {
+    const state = stateFrom({ units: [red] });
+    expect(kinds(advance(state, world, cfg, clean, { hours: 20 }).payloads)).not.toContain(
+      'hexes_recovered',
+    );
   });
 });

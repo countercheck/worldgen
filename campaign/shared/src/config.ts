@@ -275,6 +275,30 @@ export interface CampaignConfig {
    * replaces the whole set, so a scenario that adds water restates food and equipment too.
    */
   readonly supplyKinds: SupplyKinds;
+  /**
+   * What a hex's harvest is worth to a foraging army, against one day of it.
+   *
+   * A day's surplus alone is far too little: a foraging party empties the barns, not this
+   * morning's milk. This stands for the barns. A judgement until calibrated against a
+   * generated world, so that a division in march column across rich country finds its
+   * day's food, as the rules have it.
+   */
+  readonly forageYieldMultiplier: number;
+  /**
+   * The share of its food a ravaged hex gets back in a month, by month, January first.
+   *
+   * Twenty per cent a month in the growing and harvest months, nothing in the lean ones.
+   * Which months are which is the scenario's: this default is a northern European year.
+   */
+  readonly recoveryPerMonth: readonly number[];
+
+  // ---- the calendar ---------------------------------------------------
+  /**
+   * The date at hour zero of the campaign clock, as `YYYY-MM-DD`. Midnight at its start.
+   *
+   * A judgement for the default: the summer of 1815.
+   */
+  readonly startDate: string;
 
   // ---- what a formation is --------------------------------------------
   /** A division may not be formed or split below this. */
@@ -437,6 +461,10 @@ export const DEFAULT_CONFIG: CampaignConfig = {
   formationChangeHours: DEFAULT_FORMATION_CHANGE_HOURS,
   footprint: FOOTPRINT,
   supplyKinds: DEFAULT_SUPPLY_KINDS,
+  forageYieldMultiplier: 5,
+  //                J  F  M  A    M    J    J    A    S    O    N  D
+  recoveryPerMonth: [0, 0, 0, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0, 0],
+  startDate: '1815-06-01',
 };
 
 /** A campaign's overrides, merged onto the defaults. */

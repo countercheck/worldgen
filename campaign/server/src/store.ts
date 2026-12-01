@@ -570,6 +570,7 @@ export function serialise(state: CampaignState): string {
     battle: [...state.battle],
     daylight: state.daylight,
     standingOrders: [...state.standingOrders],
+    hexStock: [...state.hexStock],
   });
 }
 
@@ -608,6 +609,7 @@ export function deserialise(json: string): CampaignState {
     // sun, and nobody having limited a march day.
     daylight?: Daylight | null;
     standingOrders?: [string, StandingOrders][];
+    hexStock?: [string, number][];
   };
 
   return {
@@ -659,6 +661,7 @@ export function deserialise(json: string): CampaignState {
     battle: new Set(d.battle ?? []),
     daylight: d.daylight ?? null,
     standingOrders: new Map(d.standingOrders ?? []),
+    hexStock: new Map(d.hexStock ?? []),
   };
 }
 

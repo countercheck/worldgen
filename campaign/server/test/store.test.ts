@@ -397,6 +397,16 @@ describe('snapshot round trip', () => {
     );
   });
 
+  it('keeps what is left of ravaged country, and reads an older snapshot as untouched', () => {
+    const s = withCommander();
+    const state = { ...s.store.state('c1'), hexStock: new Map([['3,4', 0.25]]) };
+    expect(deserialise(serialise(state)).hexStock).toEqual(state.hexStock);
+
+    const doc = JSON.parse(serialise(state)) as Record<string, unknown>;
+    delete doc.hexStock;
+    expect(deserialise(JSON.stringify(doc)).hexStock.size).toBe(0);
+  });
+
   it('keeps a march and the waypoints it still has to make', () => {
     const s = withCommander();
     const far = land[land.length - 1]!;

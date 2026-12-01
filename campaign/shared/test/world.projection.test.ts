@@ -83,7 +83,6 @@ describe('projecting a world for a client', () => {
       'habitability_village',
       'land_use',
       'moisture',
-      'rural_population',
       'soil',
       'temperature',
       'territory',

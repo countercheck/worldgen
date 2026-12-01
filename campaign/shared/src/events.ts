@@ -20,7 +20,7 @@
 import type { Commander } from './commander.js';
 import type { Despatch } from './despatch.js';
 import type { Grade } from './config.js';
-import type { Hex } from './hex.js';
+import type { Hex, HexKey } from './hex.js';
 import type { Strictness, Violation } from './ruling.js';
 import type { Contact } from './recon.js';
 import type { StandingOrders } from './standing.js';
@@ -377,6 +377,16 @@ export type EventPayload =
   | { readonly kind: 'task_completed'; readonly unitId: string; readonly atHours: number }
   /** Midnight. Marked for the log and for provisions; the march cap does not read it. */
   | { readonly kind: 'day_rolled'; readonly toHours: number }
+  /**
+   * Midnight: ravaged country the armies have left gets back some of its food.
+   *
+   * Each hex's new share is written down rather than worked out on replay, so a change to
+   * the recovery rate or the calendar cannot rewrite a campaign already played.
+   */
+  | {
+      readonly kind: 'hexes_recovered';
+      readonly hexes: readonly { readonly hex: HexKey; readonly state: number }[];
+    }
   /**
    * A column has been off the road for `minRestHoursPerDay`, and the fatigue table reads
    * from its first hour again.

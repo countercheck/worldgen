@@ -48,6 +48,7 @@ function flatWorld(size = 20): World {
         biome: 'grassland',
         riverFlow: 0,
         catchmentKm2: 0,
+        ruralPopulation: 0,
         settlementName: null,
         tags: new Set<string>(),
         roadConnections: [],
@@ -75,6 +76,7 @@ function flatWorld(size = 20): World {
       crossingReliefM: 60,
       meanPrecipMm: 800,
       model: 'organic',
+      marketableSurplusFraction: 0.4,
     },
   };
 }

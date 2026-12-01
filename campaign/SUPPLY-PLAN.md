@@ -208,13 +208,15 @@ interface HexStock {
 }
 ```
 
-**Two tiers, from worldgen.** `world.json` already carries `rural_population` per hex,
-and the generator splits a hex's yield into what feeds the growers and the marketable
-surplus (`marketable_surplus_fraction`). Foraging takes the surplus first, which does no
-harm. Past that, troops can **confiscate the growers' reserve**: the food is there, and
-taking it is what ravages the hex. Past both, there is nothing to find. Both tiers are
-scaled by `forageYieldMultiplier` in campaign config. `world.ts` does not read
-`rural_population` yet; it will.
+**Two tiers, from worldgen.** `world.json` carries `rural_population` per hex: the
+generator sizes it as the share of the yield that stays on the farm, `1 − s`, where `s`
+is `marketable_surplus_fraction` (also in the world's metadata). So a hex's **reserve**
+is its growers, and its **surplus** is the growers × `s / (1 − s)` — two thirds of the
+reserve at the default 0.40. Foraging takes the surplus first, which does no harm. Past
+that, troops can **confiscate the growers' reserve**: the food is there, and taking it is
+what ravages the hex. Past both, there is nothing to find. Both tiers are scaled by
+`forageYieldMultiplier` in campaign config. Built in `hexstock.ts`; `HexStock.state` is
+held sparsely in `CampaignState.hexStock`, absent meaning whole.
 
 **Calibration target, not derivation.** Daily surplus alone is far too small — a column
 forages from the barns, not from this morning's milk. The multiplier is set so VdA's
@@ -256,10 +258,12 @@ food. That is a test with a generated world, not a constant chosen by eye.
 
 ### Recovery
 
-At midnight, unoccupied hexes recover by `recoveryPerMonth[season] / 30`: 20% a month
-in good months, nothing in lean. The campaign has no calendar yet — only referee-set
-daylight — so v1 adds a start date to the campaign and derives month and season from the
-clock. Which months are good is scenario config.
+At midnight, hexes no formation is standing on recover by `recoveryPerMonth[month] / 30`:
+20% a month in good months (April to October by default), nothing in lean. The campaign
+gains a `startDate` in config; hour zero of the clock is midnight at its start, and the
+month is read off the clock (`calendar.ts`). Which months are good is scenario config.
+Each midnight's recovery is written down as `hexes_recovered`, with every hex's new
+share, so a later change to the rate cannot rewrite a campaign already played.
 
 ---
 
@@ -366,7 +370,5 @@ touching column: they arrive within a fraction of an hour, which is not worth ti
 
 ## Open questions
 
-- Worldgen's comment says four fifths of yield feeds the growers; its default
-  `marketable_surplus_fraction` is 0.40. Under two tiers this split *is* the line
-  between harmless forage and ravaging, so it matters. That is a worldgen question, and
-  is raised there rather than settled here.
+None left. The harvest split was a stale comment in worldgen: the code gives the growers
+`1 − s` of the yield, and the comment now says so.
