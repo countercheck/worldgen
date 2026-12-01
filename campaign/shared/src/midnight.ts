@@ -65,10 +65,21 @@ export interface SupplyLow {
   readonly remaining: number;
 }
 
+/** Hunger has put a formation on a level, or fed it off one. */
+export interface LevelForced {
+  readonly unitId: string;
+  readonly supply: string;
+  /** Forced: the level hunger imposes. Restored: the level it goes back to; null, default. */
+  readonly level: string | null;
+  readonly forced: boolean;
+}
+
 export interface Midnight {
   readonly supplied: readonly DaySupplied[];
   readonly drawn: readonly StockDrawn[];
   readonly low: readonly SupplyLow[];
+  /** In the order they happened: each formation's after its day. */
+  readonly levels: readonly LevelForced[];
 }
 
 type MidnightConfig = Pick<
@@ -87,9 +98,22 @@ const byDay = (k: SupplyKind): number => k.consumption.perDay ?? 0;
 /** Soldiers to feed. Paper strength: the missing and the ill are already off the rolls. */
 const mouths = (u: Unit): number => Math.max(0, u.paperStrength);
 
-/** What a formation needs of a kind tonight, at the level it is on. */
+/**
+ * The level a formation means to be on: the one it was ordered to, even while hunger has
+ * forced it lower. Undefined: the kind's default.
+ */
+export function intendedLevel(kind: SupplyKind, u: Unit): string | undefined {
+  const forced = u.forcedFrom;
+  if (forced !== undefined && Object.hasOwn(forced, kind.id)) return forced[kind.id] ?? undefined;
+  return u.disciplines[kind.id];
+}
+
+/**
+ * What a formation needs of a kind tonight, at the level it means to be on — a starving
+ * division still sends its foragers out for a full day's bread.
+ */
 export function dayNeed(kind: SupplyKind, u: Unit): number {
-  return mouths(u) * byDay(kind) * disciplineOf(kind, u.disciplines[kind.id]).consumption;
+  return mouths(u) * byDay(kind) * disciplineOf(kind, intendedLevel(kind, u)).consumption;
 }
 
 /** Every hex a formation's foraging parties reach, or none if it does not forage. */
@@ -226,6 +250,7 @@ export function midnight(world: World, cfg: MidnightConfig, s: CampaignState): M
   // ---- each formation's day -----------------------------------------------------------
   const supplied: DaySupplied[] = [];
   const low: SupplyLow[] = [];
+  const levels: LevelForced[] = [];
   for (const u of units) {
     const used: Record<string, number> = {};
     const foraged: Record<string, number> = {};
@@ -247,7 +272,21 @@ export function midnight(world: World, cfg: MidnightConfig, s: CampaignState): M
       const unmet = need - fromLand - fromPool;
       if (unmet > 1e-9) short[kind.id] = unmet;
 
-      const level = u.disciplines[kind.id];
+      // The empty rule. A kind that forces a level when it runs out does so the night the
+      // formation could not be fed in full, and lifts it the first night it can be.
+      const rule = kind.onEmpty.kind === 'force_discipline' ? kind.onEmpty.level : null;
+      const forced = u.forcedFrom !== undefined && Object.hasOwn(u.forcedFrom, kind.id);
+      let level = u.disciplines[kind.id];
+      if (rule !== null && byDay(kind) > 0) {
+        if (unmet > 1e-9 && !forced) {
+          levels.push({ unitId: u.id, supply: kind.id, level: rule, forced: true });
+          level = rule;
+        } else if (unmet <= 1e-9 && forced) {
+          const back = intendedLevel(kind, u) ?? null;
+          levels.push({ unitId: u.id, supply: kind.id, level: back, forced: false });
+          level = back ?? undefined;
+        }
+      }
       const d = disciplineOf(kind, level);
       moraleChange += d.moralePerDay;
       fatigueChange += d.fatiguePerDay;
@@ -282,5 +321,5 @@ export function midnight(world: World, cfg: MidnightConfig, s: CampaignState): M
     supplied.push({ unitId: u.id, used, foraged, short, moraleChange: morale, fatigueChange: fatigue });
   }
 
-  return { supplied, drawn, low };
+  return { supplied, drawn, low, levels };
 }

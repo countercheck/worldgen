@@ -189,6 +189,13 @@ export interface Unit {
   readonly supplyCaps: Readonly<Record<string, number>>;
   /** Ration and ammunition levels, by kind, where not the kind's default. */
   readonly disciplines: Readonly<Record<string, string>>;
+  /**
+   * Kinds whose level hunger has forced, and the level each was on before — the one it goes
+   * back to when it can be fed again. Null: the kind's default. Absent: nothing forced.
+   *
+   * An order given meanwhile changes this, not the level: it takes effect when food comes.
+   */
+  readonly forcedFrom?: Readonly<Record<string, string | null>>;
   readonly guns: number;
 
   /** Base march speed in km/h before terrain grade and traits. */
@@ -345,9 +352,9 @@ export const emptySupplies = (u: Unit, kinds: SupplyKinds): string[] =>
  * Whether this unit is a division for rules that distinguish one.
  *
  * Courier interception and patrol contact both add a die "if the enemy is a division",
- * and a headquarters or a convoy is not. A garrison is a division on a posting, so it is. Nor is a patrol: twenty troopers ride as cavalry
- * and would otherwise pass the kind test, which would hand a picket the die the rules give
- * to the division it was detached from.
+ * and a headquarters or a convoy is not. A garrison is a division on a posting, so it is.
+ * Nor is a patrol: twenty troopers ride as cavalry and would otherwise pass the kind test,
+ * which would hand a picket the die the rules give to the division it was detached from.
  */
 export const isDivision = (u: Unit): boolean =>
   !isPatrol(u) &&

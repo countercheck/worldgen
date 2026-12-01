@@ -19,6 +19,7 @@ import { marchFatigueAt } from '../src/fatigue.js';
 import { columnHexes, columnLengthKm, occupied } from '../src/column.js';
 import { roadHoursWithin, unitSpeedKmh } from '../src/movement.js';
 import { advance, despatchNow } from '../src/scheduler.js';
+import { apply } from '../src/engine.js';
 import { EMPTY_STATE, reduce, type CampaignState } from '../src/state.js';
 import { contestants, contestedHex, type Task } from '../src/task.js';
 import { presentUnderArms, type Trait, type Unit, type UnitKind } from '../src/unit.js';
@@ -104,7 +105,9 @@ function unit(
     fatigue: 0,
     experience: 0,
     morale: 30,
-    supplies: {},
+    // A week's food and a full load of ammunition, as a division is raised with: an empty
+    // one would starve at the first midnight, and starving men do not rest.
+    supplies: { food: 7 * 4000, equipment: 20 * 4000 },
     supplyCaps: {},
     disciplines: {},
     guns: 0,
@@ -2375,5 +2378,117 @@ describe('marching hungry', () => {
     expect(hours).toBeLessThanOrEqual(8);
     const total = (ps: typeof fed) => ps.reduce((a, p) => a + p.fatigue, 0);
     expect(total(hungry) - total(fed)).toBeCloseTo(extra);
+  });
+});
+
+describe('starving', () => {
+  // The flat test world grows nothing, so what a division eats is what it carries.
+  const ney = commander('ney', 'red', 'red-1');
+  const hungry = (opts: Partial<Unit> = {}) =>
+    unit('red-1', 'red', { q: 5, r: 5 }, { supplies: { food: 0, equipment: 80000 }, ...opts });
+  const night = (state: CampaignState) => {
+    const { payloads } = advance(state, world, cfg, clean, { hours: 20 });
+    return { payloads, after: fold(state, payloads) };
+  };
+  const levelEvents = (payloads: readonly EventPayload[]) =>
+    payloads.flatMap((p) => (p.kind === 'discipline_forced' ? [p] : []));
+
+  it('puts a division with nothing to eat on starving, and remembers what it was on', () => {
+    const { payloads, after } = night(stateFrom({ units: [hungry({ disciplines: { food: 'half' } })] }));
+    expect(levelEvents(payloads)).toEqual([
+      { kind: 'discipline_forced', unitId: 'red-1', supply: 'food', level: 'starving', forced: true },
+    ]);
+    const red = after.units.get('red-1')!;
+    expect(red.disciplines.food).toBe('starving');
+    expect(red.forcedFrom).toEqual({ food: 'half' });
+    expect(red.morale).toBe(30 + cfg.supplyKinds.food!.disciplines.starving!.moralePerDay);
+  });
+
+  it('eats the last of its food and then starves, the night it cannot be fed in full', () => {
+    const { after } = night(stateFrom({ units: [hungry({ supplies: { food: 2000 } })] }));
+    expect(after.units.get('red-1')!.supplies.food).toBe(0);
+    expect(after.units.get('red-1')!.disciplines.food).toBe('starving');
+  });
+
+  it('goes back to the level it was on the first night it can be fed in full', () => {
+    const starving = hungry({
+      supplies: { food: 28000 },
+      disciplines: { food: 'starving' },
+      forcedFrom: { food: 'half' },
+    });
+    const { payloads, after } = night(stateFrom({ units: [starving] }));
+    expect(levelEvents(payloads)).toEqual([
+      { kind: 'discipline_forced', unitId: 'red-1', supply: 'food', level: 'half', forced: false },
+    ]);
+    const red = after.units.get('red-1')!;
+    expect(red.disciplines).toEqual({ food: 'half' });
+    expect(red.forcedFrom).toBeUndefined();
+    // And it ate that night, at half rations.
+    expect(red.supplies.food).toBe(28000 - 2000);
+  });
+
+  it('takes an order while starving as the level to go back to, not as food', () => {
+    const starving = hungry({ disciplines: { food: 'starving' }, forcedFrom: { food: null } });
+    const s = stateFrom({ units: [starving], commanders: [ney] });
+    const out = apply(
+      { kind: 'set_discipline', unitId: 'red-1', supply: 'food', level: 'generous' },
+      s,
+      world,
+      'strict',
+      { cfg },
+    );
+    const red = out.state.units.get('red-1')!;
+    expect(red.disciplines.food).toBe('starving');
+    expect(red.forcedFrom).toEqual({ food: 'generous' });
+  });
+
+  it('still marches', () => {
+    const red = hungry({ disciplines: { food: 'starving' }, forcedFrom: { food: null } });
+    const state = stateFrom({ units: [red], tasks: [marchTo(red, { q: 10, r: 5 }, 6, { q: 6, r: 5 })] });
+    const after = fold(state, advance(state, world, cfg, clean, { hours: 4 }).payloads);
+    expect(after.units.get('red-1')!.column[0]).not.toEqual({ q: 5, r: 5 });
+  });
+
+  describe('meeting the enemy', () => {
+    const contact = (red: Unit) => {
+      // The enemy marches into view: a contact already in sight is not a new one.
+      const blue = unit('blue-1', 'blue', { q: 12, r: 5 });
+      const state = stateFrom({
+        units: [red, blue],
+        commanders: [ney],
+        tasks: [marchTo(blue, { q: 7, r: 5 }, 6, { q: 11, r: 5 })],
+      });
+      const raised = advance(state, world, cfg, clean, { hours: 6 }).payloads.flatMap((p) =>
+        p.kind === 'decision_raised' && p.decision.unitId === 'red-1' ? [p.decision] : [],
+      );
+      return raised.find((d) => d.trigger === 'enemy_contact')!;
+    };
+    const starvingAt = (morale: number) =>
+      hungry({ morale, disciplines: { food: 'starving' }, forcedFrom: { food: null }, column: [{ q: 6, r: 5 }] });
+
+    it('tells the referee a starving division disengages, and is not broken yet', () => {
+      expect(contact(starvingAt(10)).context.supply).toEqual({
+        onContact: 'disengage_or_surrender_if_broken',
+        broken: false,
+        cannotFight: [],
+      });
+    });
+
+    it('tells the referee a broken starving division surrenders', () => {
+      expect(contact(starvingAt(0)).context.supply).toMatchObject({ broken: true });
+    });
+
+    it('tells the referee a division out of ammunition cannot fight', () => {
+      const dry = unit('red-1', 'red', { q: 6, r: 5 }, { supplies: { food: 28000, equipment: 0 } });
+      expect(contact(dry).context.supply).toEqual({
+        onContact: null,
+        broken: false,
+        cannotFight: ['equipment'],
+      });
+    });
+
+    it('says nothing about supply for a division that is fed and armed', () => {
+      expect(contact(unit('red-1', 'red', { q: 6, r: 5 })).context.supply).toBeUndefined();
+    });
   });
 });

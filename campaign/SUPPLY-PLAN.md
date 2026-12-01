@@ -285,8 +285,17 @@ Built in `midnight.ts`. Each formation's night is one `day_supplied` event: what
 from its pool, what from the land, what went unmet, and the morale and fatigue change.
 5. **Raise a decision** the first midnight a kind falls under its `lowAt` (food: two
    days) — `supply_low`, which replaces the never-raised `out_of_provisions`.
-6. **Empty rules.** Food at zero puts the unit on `starving` (`discipline_forced`); food
-   back above zero restores the level it had.
+6. **Empty rules.** A formation that cannot be fed in full at the level it was ordered
+   to eats what there is and goes on `starving` (`discipline_forced`, `forced: true`); the
+   level it was on is kept in `Unit.forcedFrom`. The first night it can be fed in full it
+   goes back to that level. Its need is always worked at the ordered level, so a starving
+   division still forages for a full day. An order given while starving changes
+   `forcedFrom`, not the level: it takes effect when food comes.
+
+   On contact, the referee's `enemy_contact` decision carries `context.supply` when a rule
+   applies: `onContact` (starving: disengage, or surrender if `broken`) and `cannotFight`
+   (kinds at zero whose empty rule is `cannot_fight`, such as equipment). The campaign
+   layer does not fight, so the referee acts on it.
 
 Then hexes recover. Fatigue-per-march-hour from discipline is added where the fatigue
 table is charged, not here.

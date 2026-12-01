@@ -10,8 +10,8 @@ import { directSubordinates, ridersOf } from './commander.js';
 import type { CampaignConfig } from './config.js';
 import { formationsTouch } from './despatch.js';
 import type { CampaignState } from './state.js';
-import { disciplineOf, type SupplyKinds } from './supply.js';
-import { isPatrol, type Unit } from './unit.js';
+import { disciplineOf, type ContactRule, type SupplyKinds } from './supply.js';
+import { isBroken, isPatrol, type Unit } from './unit.js';
 
 /**
  * The formations an order to `rootId` reaches: it, and every subordinate formation
@@ -95,4 +95,32 @@ export function combatUse(kinds: SupplyKinds, unit: Unit, hours: number): Record
     if (used > 0) out[k.id] = used;
   }
   return out;
+}
+
+/** What the rules say a formation must do when it meets the enemy, from its supply. */
+export interface ContactSupply {
+  /** A level's rule — starving men disengage, and surrender if broken. */
+  readonly onContact: ContactRule | null;
+  /** At zero morale: a starving formation that is broken surrenders. */
+  readonly broken: boolean;
+  /** Kinds it has run out of that leave it unable to fight: every contact a disengagement. */
+  readonly cannotFight: readonly string[];
+}
+
+/**
+ * The supply rules that bear on a contact, or null when none do.
+ *
+ * The campaign layer does not fight battles, so these go to the referee with the contact
+ * rather than being acted on: the decision says the division must disengage, or surrenders.
+ */
+export function contactSupply(kinds: SupplyKinds, unit: Unit): ContactSupply | null {
+  if (isPatrol(unit)) return null;
+  let onContact: ContactRule | null = null;
+  const cannotFight: string[] = [];
+  for (const k of Object.values(kinds)) {
+    onContact ??= disciplineOf(k, unit.disciplines[k.id]).onContact;
+    if (k.onEmpty.kind === 'cannot_fight' && (unit.supplies[k.id] ?? 0) <= 0) cannotFight.push(k.id);
+  }
+  if (onContact === null && cannotFight.length === 0) return null;
+  return { onContact, broken: isBroken(unit), cannotFight };
 }

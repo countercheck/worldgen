@@ -636,12 +636,39 @@ export function reduce(state: CampaignState, event: LoggedEvent): CampaignState 
       for (const id of p.unitIds) {
         const unit = next.units.get(id);
         if (unit === undefined) continue;
+        // Starving men are not put on half rations by an order: they will be, once fed.
+        if (unit.forcedFrom !== undefined && Object.hasOwn(unit.forcedFrom, p.supply)) {
+          next = withUnit(next, { ...unit, forcedFrom: { ...unit.forcedFrom, [p.supply]: p.level } });
+          continue;
+        }
         const disciplines = { ...unit.disciplines };
         if (p.level === null) delete disciplines[p.supply];
         else disciplines[p.supply] = p.level;
         next = withUnit(next, { ...unit, disciplines });
       }
       return next;
+    }
+
+    case 'discipline_forced': {
+      const unit = s.units.get(p.unitId);
+      if (unit === undefined) return s;
+      const disciplines = { ...unit.disciplines };
+      const forcedFrom = { ...(unit.forcedFrom ?? {}) };
+      if (p.forced) {
+        forcedFrom[p.supply] = unit.disciplines[p.supply] ?? null;
+        if (p.level === null) delete disciplines[p.supply];
+        else disciplines[p.supply] = p.level;
+      } else {
+        delete forcedFrom[p.supply];
+        if (p.level === null) delete disciplines[p.supply];
+        else disciplines[p.supply] = p.level;
+      }
+      const { forcedFrom: _old, ...rest } = unit;
+      return withUnit(s, {
+        ...rest,
+        disciplines,
+        ...(Object.keys(forcedFrom).length > 0 ? { forcedFrom } : {}),
+      });
     }
 
     case 'combat_fought': {

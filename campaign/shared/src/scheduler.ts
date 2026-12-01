@@ -52,7 +52,7 @@ import { REFEREE, type EventPayload, type LoggedEvent } from './events.js';
 import { key, type Hex, type HexKey } from './hex.js';
 import { recoveries } from './hexstock.js';
 import { midnight } from './midnight.js';
-import { rationMarchFatigue } from './discipline.js';
+import { contactSupply, rationMarchFatigue } from './discipline.js';
 import { fileSightings } from './knowledge.js';
 import {
   hasRested,
@@ -1171,8 +1171,12 @@ function simulate(state: CampaignState, world: World, base: CampaignConfig, rng:
       const commanderId = commanderRiding(unit.id);
       if (commanderId === null) continue;
 
+      // A starving or empty-handed division cannot simply be ordered to attack: the rule
+      // goes to the referee with the contact.
+      const supply = contactSupply(cfg.supplyKinds, unit);
       raise('enemy_contact', commanderId, unit.id, tickEnd, {
         contacts: fresh.map((c) => ({ coord: c.coord, intelLevel: c.intelLevel })),
+        ...(supply === null ? {} : { supply }),
       });
 
       // Filed for the commander who saw it, here rather than only in the store's pass after the
@@ -1214,6 +1218,7 @@ function simulate(state: CampaignState, world: World, base: CampaignConfig, rng:
         const night = midnight(world, cfg, s);
         for (const d of night.supplied) emit({ kind: 'day_supplied', ...d });
         if (night.drawn.length > 0) emit({ kind: 'hex_stock_drawn', hexes: night.drawn });
+        for (const l of night.levels) emit({ kind: 'discipline_forced', ...l });
         for (const l of night.low) {
           raise('supply_low', commanderOf(s, l.unitId)?.id ?? null, l.unitId, hourStart, {
             kind: l.kind,

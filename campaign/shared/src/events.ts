@@ -410,6 +410,17 @@ export type EventPayload =
       readonly level: string | null;
       readonly unitIds: readonly string[];
     }
+  /**
+   * Midnight: hunger has put a formation on a level (`forced`), or it has been fed in full
+   * and goes back to the one it was on (`level`, null for the kind's default).
+   */
+  | {
+      readonly kind: 'discipline_forced';
+      readonly unitId: string;
+      readonly supply: string;
+      readonly level: string | null;
+      readonly forced: boolean;
+    }
   /** A fight, entered by the referee: what it used up and the fatigue it cost. */
   | {
       readonly kind: 'combat_fought';
