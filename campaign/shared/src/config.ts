@@ -12,6 +12,7 @@
 import type { DecisionTrigger } from './task.js';
 import type { LandCover } from './world.js';
 import { FOOTPRINT, type FootprintShape } from './column.js';
+import { DEFAULT_SUPPLY_KINDS, type SupplyKinds } from './supply.js';
 import type { Experience, Formation, Trait, UnitKind } from './unit.js';
 
 /**
@@ -265,6 +266,16 @@ export interface CampaignConfig {
    */
   readonly footprint: Readonly<Record<Formation, FootprintShape>>;
 
+  // ---- supply ---------------------------------------------------------
+  /**
+   * The kinds of supply this campaign uses, keyed by id.
+   *
+   * The rules' food and equipment by default. Each kind carries its own consumption,
+   * ration levels, battle score and empty rule — see `supply.ts`. A table: an override
+   * replaces the whole set, so a scenario that adds water restates food and equipment too.
+   */
+  readonly supplyKinds: SupplyKinds;
+
   // ---- what a formation is --------------------------------------------
   /** A division may not be formed or split below this. */
   readonly minDivisionPaperStrength: number;
@@ -425,6 +436,7 @@ export const DEFAULT_CONFIG: CampaignConfig = {
   campIllShare: 0.2,
   formationChangeHours: DEFAULT_FORMATION_CHANGE_HOURS,
   footprint: FOOTPRINT,
+  supplyKinds: DEFAULT_SUPPLY_KINDS,
 };
 
 /** A campaign's overrides, merged onto the defaults. */
