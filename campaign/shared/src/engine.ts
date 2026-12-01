@@ -504,6 +504,15 @@ export function check(
       const u = requireUnit(cmd.unitId);
       const problems = unitStatProblems(cmd.changes);
       for (const m of problems) v.push(hard(CODES.MALFORMED, m));
+      const named =
+        problems.length > 0
+          ? []
+          : [...Object.keys(cmd.changes.supplies ?? {}), ...Object.keys(cmd.changes.supplyCaps ?? {})];
+      for (const id of named) {
+        if (!Object.hasOwn(cfg.supplyKinds, id)) {
+          v.push(hard(CODES.MALFORMED, `${id} is not a kind of supply this campaign uses`));
+        }
+      }
       const change = problems.length === 0 ? cmd.changes.formationChange : undefined;
       if (u !== undefined && change != null) {
         // Hard: a change that finished in the past would complete on the next hour as if
@@ -873,15 +882,14 @@ export function decide(
         // Zero, and meaning "not tracked" rather than "none left". A patrol is not a
         // formation in miniature: twenty troopers do not hold a line, do not run out of
         // food on a two-day ride, and are not worn down by a fatigue table written for a
-        // division. `isBroken` and `isStarving` read the parentage before the number, so
-        // nothing takes these zeroes for a crisis.
+        // division. `isBroken` and `emptySupplies` read the parentage before the number,
+        // so nothing takes these zeroes for a crisis.
         fatigue: 0,
         experience: parent.experience,
         morale: 0,
-        provisions: 0,
-        maxProvisions: 0,
-        equipment: 0,
-        maxEquipment: 0,
+        supplies: {},
+        supplyCaps: {},
+        disciplines: {},
         guns: 0,
         marchSpeedKmh: defaults.marchSpeedKmh,
         spacingM: defaults.spacingM,

@@ -24,6 +24,7 @@ import { DEFAULT_CONFIG } from './config.js';
 import { type Command } from './engine.js';
 import { distance, key, neighbors, unkey, type Hex } from './hex.js';
 import { planMarch } from './movement.js';
+import { fullSupplies } from './supply.js';
 import type { Faction } from './events.js';
 import { KIND_DEFAULTS, type Echelon, type Trait, type Unit, type UnitKind } from './unit.js';
 import type { World } from './world.js';
@@ -60,10 +61,9 @@ function makeUnit(spec: Spec, at: Hex): Unit {
     fatigue: 0,
     experience: spec.experience,
     morale: [10, 20, 30, 40, 50][spec.experience + 2]!,
-    provisions: 40,
-    maxProvisions: 40,
-    equipment: 30,
-    maxEquipment: 30,
+    supplies: fullSupplies(DEFAULT_CONFIG.supplyKinds, spec.paperStrength),
+    supplyCaps: {},
+    disciplines: {},
     guns: spec.guns,
     marchSpeedKmh: defaults.marchSpeedKmh,
     spacingM: defaults.spacingM,

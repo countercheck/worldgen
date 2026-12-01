@@ -119,10 +119,9 @@ function division(
     fatigue: 0,
     experience: 0,
     morale: 30,
-    provisions: 40,
-    maxProvisions: 40,
-    equipment: 30,
-    maxEquipment: 30,
+    supplies: {},
+    supplyCaps: {},
+    disciplines: {},
     guns: 6,
     marchSpeedKmh: KIND_DEFAULTS.infantry.marchSpeedKmh,
     spacingM: KIND_DEFAULTS.infantry.spacingM,
@@ -279,9 +278,12 @@ describe('the view endpoint', () => {
     expect(report!.atHours).toBe(0);
     // A report carries what a despatch would carry and no more. If any of these ever
     // appear, somebody has widened it toward a Unit and the distinction has collapsed.
-    for (const field of ['traits', 'equipment', 'morale', 'spacingM', 'column']) {
+    for (const field of ['traits', 'guns', 'morale', 'spacingM', 'column']) {
       expect(report, `a report carries ${field}`).not.toHaveProperty(field);
     }
+    // Its returns do travel: a commander's report says how many days of food and hours of
+    // fighting are left, as of the hour it was written. A captured one drops them.
+    expect(report).toHaveProperty('supplies');
   });
 
   it('never puts an unseen enemy anywhere in the payload', async () => {

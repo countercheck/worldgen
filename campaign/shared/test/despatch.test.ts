@@ -111,10 +111,9 @@ function unit(id: string, faction: string, column: Hex[], paperStrength = 4000):
     fatigue: 0,
     experience: 0,
     morale: 30,
-    provisions: 40,
-    maxProvisions: 40,
-    equipment: 30,
-    maxEquipment: 30,
+    supplies: {},
+    supplyCaps: {},
+    disciplines: {},
     guns: 0,
     marchSpeedKmh: 3,
     spacingM: 0.5,
@@ -201,7 +200,7 @@ describe('a captor', () => {
     expect(report['head']).toEqual({ q: 5, r: 5 });
     expect(report['atHours']).toBe(4);
     expect(report['echelon']).toBe('division');
-    for (const forbidden of ['unitId', 'paperStrength', 'fatigue', 'provisions', 'formation']) {
+    for (const forbidden of ['unitId', 'paperStrength', 'fatigue', 'supplies', 'formation']) {
       expect(forbidden in report).toBe(false);
     }
   });

@@ -12,6 +12,7 @@
  */
 
 import type { Hex } from './hex.js';
+import type { SupplyKinds } from './supply.js';
 
 export type UnitKind = 'infantry' | 'cavalry' | 'hq' | 'artillery_reserve' | 'garrison' | 'convoy';
 
@@ -40,7 +41,7 @@ export type Trait =
   | 'very_fast'
   /** A longer baggage tail: spacing multiplier between 110% and 200%. */
   | 'long_tail'
-  /** Recovers provisions in the field, given scenario conditions. */
+  /** May forage for food in the field, given scenario conditions. */
   | 'foraging'
   /** Can build, repair and demolish bridges. */
   | 'pontooneers';
@@ -180,12 +181,15 @@ export interface Unit {
   readonly experience: Experience;
   /** Willingness to stand. At 0 the unit breaks and must rout. */
   readonly morale: number;
-  /** Food. At 0 the unit can neither march nor fight. */
-  readonly provisions: number;
-  readonly maxProvisions: number;
-  /** Ammunition. At 0 the unit disengages immediately. */
-  readonly equipment: number;
-  readonly maxEquipment: number;
+  /**
+   * What it carries, by kind of supply, in each kind's absolute measure: soldier-days of
+   * food, soldier-hours of combat. See `supply.ts`.
+   */
+  readonly supplies: Readonly<Record<string, number>>;
+  /** What each soldier carries, by kind, where it differs from the kind's default. */
+  readonly supplyCaps: Readonly<Record<string, number>>;
+  /** Ration and ammunition levels, by kind, where not the kind's default. */
+  readonly disciplines: Readonly<Record<string, string>>;
   readonly guns: number;
 
   /** Base march speed in km/h before terrain grade and traits. */
@@ -330,12 +334,13 @@ export const maxMorale = (
 export const isBroken = (u: Unit): boolean => !isPatrol(u) && u.morale <= 0;
 
 /**
- * At zero provisions a unit can neither march nor fight.
+ * The kinds of supply this formation has run out of, in registration order.
  *
- * Never a patrol, for the same reason: a patrol carries no supply, and reading its zero as
- * starvation would freeze every picket in the field on the hour it was sent out.
+ * Never a patrol, for the same reason: a patrol carries no supply, and reading its empty
+ * pools as a crisis would alarm the referee about every picket in the field.
  */
-export const isStarving = (u: Unit): boolean => !isPatrol(u) && u.provisions <= 0;
+export const emptySupplies = (u: Unit, kinds: SupplyKinds): string[] =>
+  isPatrol(u) ? [] : Object.keys(kinds).filter((id) => (u.supplies[id] ?? 0) <= 0);
 
 /**
  * Whether this unit is a division for rules that distinguish one.
@@ -392,7 +397,10 @@ export interface UnitReport {
   readonly paperStrength: number;
   readonly fatigue: number;
   readonly formation: Formation;
-  readonly provisions: number;
+  /** What it carried as of `atHours`. Same shape as the unit's, so days are worked out alike. */
+  readonly supplies: Readonly<Record<string, number>>;
+  readonly supplyCaps: Readonly<Record<string, number>>;
+  readonly disciplines: Readonly<Record<string, string>>;
   readonly corps: string | null;
 }
 
@@ -408,7 +416,9 @@ export const reportOf = (unit: Unit, atHours: number): UnitReport => ({
   paperStrength: unit.paperStrength,
   fatigue: unit.fatigue,
   formation: unit.formation,
-  provisions: unit.provisions,
+  supplies: unit.supplies,
+  supplyCaps: unit.supplyCaps,
+  disciplines: unit.disciplines,
   corps: unit.corps,
 });
 

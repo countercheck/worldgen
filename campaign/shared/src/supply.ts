@@ -255,3 +255,174 @@ export function supplyDice(
   // Math.sign(-0.25) * 0 is -0, which prints as 0 and compares unequal to it.
   return rounded === 0 ? 0 : rounded;
 }
+
+// ---- a formation's supplies ----------------------------------------------
+
+/**
+ * What a formation carries, kind by kind.
+ *
+ * Sparse where it can be: a cap or a level that is the kind's own default is not written
+ * down, so a campaign that retunes a default retunes every formation that never had its
+ * own. Pools are always written, because an empty pool and an unknown one are not the same.
+ */
+export interface Supplied {
+  readonly paperStrength: number;
+  /** By kind id, in each kind's own absolute measure: soldier-days of food. */
+  readonly supplies: Readonly<Record<string, number>>;
+  /** Per soldier, by kind id, where this formation differs from the kind's default. */
+  readonly supplyCaps: Readonly<Record<string, number>>;
+  /** Ration and ammunition levels, by kind id, where not the kind's default. */
+  readonly disciplines: Readonly<Record<string, string>>;
+}
+
+/** What one soldier of this formation can carry of a kind. */
+export const capOf = (kind: SupplyKind, caps: Readonly<Record<string, number>>): number =>
+  caps[kind.id] ?? kind.defaultCap;
+
+/** The pool that lasts `amount` of the kind's measure at its default level. */
+export const poolFor = (kind: SupplyKind, amount: number, mouths: number): number =>
+  Math.max(0, amount) * mouths * ratePerMouth(kind);
+
+/** Every registered kind, full to what this many soldiers carry. */
+export function fullSupplies(
+  kinds: SupplyKinds,
+  mouths: number,
+  caps: Readonly<Record<string, number>> = {},
+): Record<string, number> {
+  return Object.fromEntries(
+    Object.values(kinds).map((k) => [k.id, poolFor(k, capOf(k, caps), mouths)]),
+  );
+}
+
+/** One kind as a commander's screen shows it. */
+export interface SupplyStatus {
+  readonly kind: SupplyKind;
+  readonly pool: number;
+  /** Per soldier, in the kind's measure. */
+  readonly cap: number;
+  /** The level the formation is on, by name. */
+  readonly level: string;
+  /** How long the pool lasts at that level, in the kind's measure. */
+  readonly remaining: number;
+  /** How long it would last at the kind's default level: what the referee edits. */
+  readonly atDefault: number;
+  /** 0..1, what the battle dice read. */
+  readonly fill: number;
+}
+
+/**
+ * Every registered kind's standing for a formation, in the order the kinds are registered.
+ *
+ * Mouths are paper strength: the missing and the ill are off the rolls and off the bread.
+ */
+export function supplyStatuses(kinds: SupplyKinds, s: Supplied): SupplyStatus[] {
+  return Object.values(kinds).map((kind) => {
+    const pool = s.supplies[kind.id] ?? 0;
+    const cap = capOf(kind, s.supplyCaps);
+    const level = Object.hasOwn(kind.disciplines, s.disciplines[kind.id] ?? '')
+      ? s.disciplines[kind.id]!
+      : kind.defaultDiscipline;
+    return {
+      kind,
+      pool,
+      cap,
+      level,
+      remaining: remaining(kind, pool, s.paperStrength, level),
+      atDefault: remaining(kind, pool, s.paperStrength),
+      fill: fillFraction(pool, cap, s.paperStrength),
+    };
+  });
+}
+
+// ---- logs written before kinds of supply ---------------------------------
+
+/**
+ * The fields a formation carried before supply had kinds, and what they became.
+ *
+ * They held a number against a maximum, in no stated unit. The only maxima the game ever
+ * wrote were these, so a pool is read as a fraction of them and a different maximum — a
+ * referee giving a division a longer baggage train — as a proportionally bigger cap.
+ */
+const LEGACY_FIELDS = [
+  { pool: 'provisions', max: 'maxProvisions', kind: FOOD, usualMax: 40 },
+  { pool: 'equipment', max: 'maxEquipment', kind: EQUIPMENT, usualMax: 30 },
+] as const;
+
+const legacyNumber = (v: unknown): number | undefined =>
+  typeof v === 'number' && Number.isFinite(v) ? v : undefined;
+
+/**
+ * A formation or a report as the log holds it, brought to the shape with kinds.
+ *
+ * The log is append-only, so a unit added last month still says `provisions: 40`. That is
+ * read here, on the way into state, rather than rewritten: what the event said is
+ * unchanged, only how it is held. A record that already has `supplies` is passed through
+ * with its sparse maps filled in.
+ */
+export function upgradeSupplied<T extends { readonly paperStrength: number }>(
+  raw: T,
+): T & Supplied {
+  const r = raw as T & Partial<Supplied> & Record<string, unknown>;
+  if (r.supplies !== undefined) {
+    return { ...r, supplies: r.supplies, supplyCaps: r.supplyCaps ?? {}, disciplines: r.disciplines ?? {} };
+  }
+  const out: Record<string, unknown> = { ...r };
+  const supplies: Record<string, number> = {};
+  const supplyCaps: Record<string, number> = {};
+  for (const l of LEGACY_FIELDS) {
+    const pool = legacyNumber(r[l.pool]);
+    const max = legacyNumber(r[l.max]) ?? l.usualMax;
+    delete out[l.pool];
+    delete out[l.max];
+    if (pool === undefined) continue;
+    const cap = (l.kind.defaultCap * max) / l.usualMax;
+    if (max > 0 && max !== l.usualMax) supplyCaps[l.kind.id] = cap;
+    supplies[l.kind.id] = max > 0 ? (pool / max) * poolFor(l.kind, cap, r.paperStrength) : 0;
+  }
+  return { ...(out as T), supplies, supplyCaps, disciplines: {} };
+}
+
+/** A pool or cap edit: by kind id, merged into what the formation already has. */
+export interface SupplyChanges {
+  readonly supplies?: Readonly<Record<string, number>>;
+  readonly supplyCaps?: Readonly<Record<string, number>>;
+}
+
+/**
+ * A referee's edit as the log holds it, brought to the shape with kinds.
+ *
+ * An old edit could set a pool, its maximum, or both, against the formation as it then
+ * stood. Read against the formation as it now stands, which is the same formation: the
+ * cap it has now is the maximum it had then, scaled.
+ */
+export function upgradeSupplyChanges<C extends object>(
+  changes: C,
+  unit: Supplied,
+): Omit<C, 'provisions' | 'maxProvisions' | 'equipment' | 'maxEquipment'> & SupplyChanges {
+  const c = changes as C & SupplyChanges & Record<string, unknown>;
+  if (!LEGACY_FIELDS.some((l) => l.pool in c || l.max in c)) return c;
+
+  const out: Record<string, unknown> = { ...c };
+  const supplies: Record<string, number> = { ...(c.supplies ?? {}) };
+  const supplyCaps: Record<string, number> = { ...(c.supplyCaps ?? {}) };
+  const strength = legacyNumber(c.paperStrength) ?? unit.paperStrength;
+  for (const l of LEGACY_FIELDS) {
+    const pool = legacyNumber(c[l.pool]);
+    const newMax = legacyNumber(c[l.max]);
+    delete out[l.pool];
+    delete out[l.max];
+    let cap = capOf(l.kind, unit.supplyCaps);
+    const max = newMax ?? (cap / l.kind.defaultCap) * l.usualMax;
+    if (newMax !== undefined) {
+      cap = (l.kind.defaultCap * newMax) / l.usualMax;
+      supplyCaps[l.kind.id] = cap;
+    }
+    if (pool !== undefined) {
+      supplies[l.kind.id] = max > 0 ? (pool / max) * poolFor(l.kind, cap, strength) : 0;
+    }
+  }
+  if (Object.keys(supplies).length > 0) out.supplies = supplies;
+  if (Object.keys(supplyCaps).length > 0) out.supplyCaps = supplyCaps;
+  return out as Omit<C, 'provisions' | 'maxProvisions' | 'equipment' | 'maxEquipment'> &
+    SupplyChanges;
+}

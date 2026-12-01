@@ -131,6 +131,24 @@ subordinates:
     expect(guns).toEqual({ Garde: 40, Hussards: 0, Ligne: 6 });
   });
 
+  it('gives a formation a longer baggage train where the file says so', () => {
+    const out = ok(one(`unit: Garde\ncommander: Ney\ncarries: {food: 10}\nat: {q: 14, r: 15}`));
+    const garde = units(out.commands)[0]!;
+    expect(garde.supplyCaps).toEqual({ food: 10 });
+    // Raised full, like every formation: ten days for every man on the rolls.
+    expect(garde.supplies.food).toBe(10 * garde.paperStrength);
+  });
+
+  it('refuses a load of something the campaign does not supply, or of nothing', () => {
+    const at = 'at: {q: 14, r: 15}';
+    expect(problems(one(`unit: Garde\ncommander: Ney\ncarries: {mana: 3}\n${at}`))).toEqual([
+      expect.stringMatching(/`carries: mana` is not one of food, equipment/),
+    ]);
+    expect(problems(one(`unit: Garde\ncommander: Ney\ncarries: {food: -1}\n${at}`))).toEqual([
+      expect.stringMatching(/`carries: food`/),
+    ]);
+  });
+
   it('refuses guns that are not a whole number of 0 or more', () => {
     for (const bad of ['-2', '1.5', 'many']) {
       expect(problems(one(`unit: Garde\ncommander: Ney\nguns: ${bad}\nat: {q: 14, r: 15}`))).toEqual([

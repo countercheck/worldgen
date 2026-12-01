@@ -22,6 +22,7 @@ import type { Contact } from './recon.js';
 import type { CampaignConfig } from './config.js';
 import type { Daylight, StandingOrders } from './standing.js';
 import type { Formation, Unit, UnitReport } from './unit.js';
+import { upgradeSupplied, upgradeSupplyChanges } from './supply.js';
 
 /**
  * One commander's picture of the war.
@@ -230,7 +231,8 @@ function forget(
  * holds is not news. Same rule as an order arriving out of turn, and for the same reason:
  * the date is the only thing an engine can compare, and it is enough.
  */
-function file(s: CampaignState, commanderId: string, report: UnitReport): CampaignState {
+function file(s: CampaignState, commanderId: string, logged: UnitReport): CampaignState {
+  const report = upgradeSupplied(logged);
   const k = knowledgeFor(s, commanderId);
   const held = k.reports.get(report.unitId);
   if (held !== undefined && held.atHours >= report.atHours) return s;
@@ -301,8 +303,10 @@ export function reduce(state: CampaignState, event: LoggedEvent): CampaignState 
       return withCommander(s, { ...commander, name: p.name });
     }
 
+    // Units, patrols, reports and edits written before supply had kinds carry
+    // `provisions` and `equipment`; `upgradeSupplied` reads those the same way every time.
     case 'unit_added':
-      return withUnit(s, p.unit);
+      return withUnit(s, upgradeSupplied(p.unit));
 
     case 'unit_removed': {
       const units = new Map(s.units);
@@ -379,9 +383,15 @@ export function reduce(state: CampaignState, event: LoggedEvent): CampaignState 
       // rather than "set to undefined" — the difference matters for `corps`, which is
       // legitimately null.
       const changes = Object.fromEntries(
-        Object.entries(p.changes).filter(([, v]) => v !== undefined),
-      );
-      return withUnit(s, { ...unit, ...changes });
+        Object.entries(upgradeSupplyChanges(p.changes, unit)).filter(([, v]) => v !== undefined),
+      ) as typeof p.changes;
+      // Supplies are by kind, and an edit to one kind leaves the others where they were.
+      return withUnit(s, {
+        ...unit,
+        ...changes,
+        supplies: { ...unit.supplies, ...changes.supplies },
+        supplyCaps: { ...unit.supplyCaps, ...changes.supplyCaps },
+      });
     }
 
     case 'despatch_sent':
@@ -458,7 +468,7 @@ export function reduce(state: CampaignState, event: LoggedEvent): CampaignState 
               ...parent,
               paperStrength: Math.max(0, parent.paperStrength - p.costPaperStrength),
             });
-      return withUnit(withParent, p.patrol);
+      return withUnit(withParent, upgradeSupplied(p.patrol));
     }
 
     case 'formation_change_began': {

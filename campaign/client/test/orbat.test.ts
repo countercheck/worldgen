@@ -134,11 +134,20 @@ describe('the formation a draft describes', () => {
   it('starts fresh: no fatigue, full supply, morale at its ceiling', () => {
     const veteran = raise({ experience: 1 });
     expect(veteran.fatigue).toBe(0);
-    expect(veteran.provisions).toBe(veteran.maxProvisions);
-    expect(veteran.equipment).toBe(veteran.maxEquipment);
+    // A week of food and twenty hours of fighting for every man on the rolls.
+    expect(veteran.supplies).toEqual({
+      food: 7 * veteran.paperStrength,
+      equipment: 20 * veteran.paperStrength,
+    });
     // The ceiling is what experience buys, and a unit that has not been fought has not
     // lost any of it.
     expect(veteran.morale).toBe(maxMorale(veteran, cfg.maxMorale));
+  });
+
+  it('carries more where the order of battle says so, and starts full of it', () => {
+    const slow = raise({ carries: { food: 10 } });
+    expect(slow.supplyCaps).toEqual({ food: 10 });
+    expect(slow.supplies.food).toBe(10 * slow.paperStrength);
   });
 
   it('stands where it was pointed at, and nowhere else yet', () => {

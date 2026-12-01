@@ -41,10 +41,9 @@ function division(id: string, faction: string, at: Hex): Unit {
     fatigue: 0,
     experience: 0,
     morale: 30,
-    provisions: 40,
-    maxProvisions: 40,
-    equipment: 30,
-    maxEquipment: 30,
+    supplies: {},
+    supplyCaps: {},
+    disciplines: {},
     guns: 6,
     marchSpeedKmh: KIND_DEFAULTS.infantry.marchSpeedKmh,
     spacingM: KIND_DEFAULTS.infantry.spacingM,
@@ -430,6 +429,26 @@ describe('snapshot round trip', () => {
     const round = deserialise(JSON.stringify(doc));
     expect(round.tasks.get('r1')!.via).toEqual([]);
     expect(round.tasks.get('r1')!.viaIndex).toBe(0);
+  });
+
+  it('reads supply in a snapshot written before it had kinds', () => {
+    // Read the way the reducer reads an old `unit_added`, or a campaign would open with
+    // one week's food from a snapshot and another from a replay of the same log.
+    const s = withCommander();
+    const doc = JSON.parse(serialise(s.store.state('c1'))) as { units: Record<string, unknown>[] };
+    for (const u of doc.units) {
+      delete u.supplies;
+      delete u.supplyCaps;
+      delete u.disciplines;
+      Object.assign(u, { provisions: 20, maxProvisions: 40, equipment: 30, maxEquipment: 30 });
+    }
+
+    const r1 = deserialise(JSON.stringify(doc)).units.get('r1')!;
+    expect(r1.supplies).toEqual({
+      food: 0.5 * 7 * r1.paperStrength,
+      equipment: 20 * r1.paperStrength,
+    });
+    expect(r1.disciplines).toEqual({});
   });
 });
 

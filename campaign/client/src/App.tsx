@@ -1591,6 +1591,7 @@ function Console({
               key={`edit:${shownUnit.id}`}
               unit={shownUnit}
               clockHours={view.campaign.clockHours}
+              cfg={cfg}
               formations={[...board.units.values()].filter(
                 (u) => u.faction === shownUnit.faction && u.parentUnitId == null,
               )}
@@ -1606,6 +1607,7 @@ function Console({
               report={shownReport}
               faction={board.factions.get(shownReport.faction)}
               clockHours={clock}
+              cfg={cfg}
             />
           )}
 

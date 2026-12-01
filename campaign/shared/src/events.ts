@@ -418,10 +418,10 @@ export interface UnitStatChanges {
   readonly paperStrength?: number;
   readonly fatigue?: number;
   readonly morale?: number;
-  readonly provisions?: number;
-  readonly maxProvisions?: number;
-  readonly equipment?: number;
-  readonly maxEquipment?: number;
+  /** Pools by kind, absolute. Merged: kinds not named keep what they have. */
+  readonly supplies?: Readonly<Record<string, number>>;
+  /** What each soldier carries, by kind. Merged like `supplies`. */
+  readonly supplyCaps?: Readonly<Record<string, number>>;
   readonly guns?: number;
   readonly experience?: Experience;
   readonly marchSpeedKmh?: number;

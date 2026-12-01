@@ -19,7 +19,8 @@ import {
   GRADES,
   isBroken,
   isPatrol,
-  isStarving,
+  emptySupplies,
+  supplyStatuses,
   marchCapHours,
   marchHoursLeft,
   maxMorale,
@@ -33,6 +34,24 @@ import {
 import { copy, hexes, prettify } from '../copy.js';
 
 import { Bar, Field, Row, Section } from './parts.js';
+import { supplyName, supplyText } from '../supply.js';
+
+/** One bar per kind of supply: how full, and how long it lasts at the level it is on. */
+function SupplyBars({ unit, cfg }: { unit: Unit; cfg: CampaignConfig }) {
+  return (
+    <>
+      {supplyStatuses(cfg.supplyKinds, unit).map((s) => (
+        <Bar
+          key={s.kind.id}
+          label={supplyName(s.kind.id)}
+          value={s.fill}
+          max={1}
+          text={supplyText(s)}
+        />
+      ))}
+    </>
+  );
+}
 
 export function UnitPanel({
   unit,
@@ -76,7 +95,11 @@ export function UnitPanel({
           </div>
         </div>
         {isBroken(unit) && <p className="bad">{copy.unit.broken}</p>}
-        {isStarving(unit) && <p className="bad">{copy.unit.starving}</p>}
+        {emptySupplies(unit, cfg.supplyKinds).map((id) => (
+          <p key={id} className="bad">
+            {copy.supply.empty(supplyName(id))}
+          </p>
+        ))}
       </Section>
 
       <Section title={copy.unit.strengthHeading}>
@@ -99,16 +122,7 @@ export function UnitPanel({
                 value={parent.morale}
                 max={maxMorale(parent, cfg.maxMorale)}
               />
-              <Bar
-                label={copy.unit.provisions}
-                value={parent.provisions}
-                max={parent.maxProvisions}
-              />
-              <Bar
-                label={copy.unit.equipment}
-                value={parent.equipment}
-                max={parent.maxEquipment}
-              />
+              <SupplyBars unit={parent} cfg={cfg} />
             </>
           )
         ) : (
@@ -135,12 +149,7 @@ export function UnitPanel({
               value={unit.morale}
               max={maxMorale(unit, cfg.maxMorale)}
             />
-            <Bar
-              label={copy.unit.provisions}
-              value={unit.provisions}
-              max={unit.maxProvisions}
-            />
-            <Bar label={copy.unit.equipment} value={unit.equipment} max={unit.maxEquipment} />
+            <SupplyBars unit={unit} cfg={cfg} />
           </>
         )}
       </Section>

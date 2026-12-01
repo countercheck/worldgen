@@ -5,7 +5,7 @@
  * division's strength after a fight the engine did not see, a column's hours on the road
  * after a night the log does not know about. What is checked here is only that the value
  * is the kind of thing the field holds. A morale above the experience ceiling, or
- * provisions over the waggons' capacity, is a referee's call and not a typo.
+ * food over what the waggons carry, is a referee's call and not a typo.
  *
  * Checked against whatever arrived rather than the type, as standing orders are: an edit
  * comes off the wire, goes into the log for good, and is replayed into every view after.
@@ -34,6 +34,20 @@ const between =
   (v) =>
     isNumber(v) && v >= min && v <= max ? null : `${what} runs from ${min} to ${max}`;
 
+/**
+ * Numbers by kind of supply. Which kinds exist is the campaign's config, which this file
+ * does not see, so the engine checks the names; this checks only the values.
+ */
+const byKind =
+  (min: number, what: string): Check =>
+  (v) =>
+    typeof v === 'object' &&
+    v !== null &&
+    !Array.isArray(v) &&
+    Object.values(v).every((n) => isNumber(n) && n >= min)
+      ? null
+      : `${what} are numbers from ${min} up, by kind of supply`;
+
 const oneOf =
   <T>(values: readonly T[], what: string): Check =>
   (v) =>
@@ -45,10 +59,8 @@ const CHECKS: { readonly [K in keyof Required<UnitStatChanges>]: Check } = {
   paperStrength: atLeast(0, 'paper strength'),
   fatigue: between(0, 100, 'fatigue'),
   morale: atLeast(0, 'morale'),
-  provisions: atLeast(0, 'provisions'),
-  maxProvisions: atLeast(0, 'the most provisions it can carry'),
-  equipment: atLeast(0, 'equipment'),
-  maxEquipment: atLeast(0, 'the most equipment it can carry'),
+  supplies: byKind(0, 'supplies'),
+  supplyCaps: byKind(0, 'what each soldier carries'),
   guns: atLeast(0, 'guns'),
   experience: oneOf(EXPERIENCES, 'experience'),
   marchSpeedKmh: above(0, 'march speed'),

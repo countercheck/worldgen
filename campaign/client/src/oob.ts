@@ -79,6 +79,7 @@ const NODE_KEYS = [
   'echelon',
   'corps',
   'traits',
+  'carries',
   'at',
   'subordinates',
 ] as const;
@@ -212,6 +213,24 @@ export function parseOob(
       }
     }
 
+    // What a soldier carries of each kind, where it is not the kind's usual load: a slow
+    // army with a long baggage train carries more.
+    const carries: Record<string, number> = {};
+    if (raw.carries != null) {
+      if (!isMapping(raw.carries)) at(here, copy.oob.notAMapping);
+      else {
+        for (const [k, v] of Object.entries(raw.carries)) {
+          if (!Object.hasOwn(cfg.supplyKinds, k)) {
+            at(here, copy.oob.notOneOf('carries', k, Object.keys(cfg.supplyKinds)));
+          } else if (typeof v !== 'number' || !Number.isFinite(v) || v < 0) {
+            at(here, copy.oob.notAmount(`carries: ${k}`));
+          } else {
+            carries[k] = v;
+          }
+        }
+      }
+    }
+
     let hex: Hex | null = null;
     const a = raw.at;
     if (a == null) at(here, copy.oob.needs('at'));
@@ -234,6 +253,7 @@ export function parseOob(
       corps: textOf(raw, 'corps', here) ?? null,
       echelon: echelonRaw,
       guns,
+      carries,
       at: hex,
       commanderName: commanderName ?? '',
       superiorId,
