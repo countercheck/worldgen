@@ -540,7 +540,7 @@ export const copy = {
     gunfire_heard: 'hears guns',
     objective_reached: 'has arrived',
     despatch_arrived: 'has received a despatch',
-    out_of_provisions: 'is out of food',
+    supply_low: 'is running short',
     attacked: 'is under attack',
     column_blocked: 'has run into a column in its way',
     column_contested: 'is contesting a hex, and neither is the faster',

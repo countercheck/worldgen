@@ -285,6 +285,21 @@ export interface CampaignConfig {
    */
   readonly forageYieldMultiplier: number;
   /**
+   * How far a formation's foraging parties go from the ground it stands on, in hexes.
+   * Null: it does not forage at all.
+   *
+   * Judgements, chosen so occupation feeds best — it is what occupation is for — and a
+   * column on the march, with no time to send parties out, forages the road it is on.
+   * Occupation's three hexes about a folded column is the rules' 5 × 10 km.
+   */
+  readonly forageReach: Readonly<Record<Formation, number | null>>;
+  /**
+   * Whether foragers take the growers' own food once the surplus is gone. Taking it is what
+   * ravages the country. A scenario can forbid it, for an army ordered not to strip a
+   * friendly province.
+   */
+  readonly forageConfiscates: boolean;
+  /**
    * The share of its food a ravaged hex gets back in a month, by month, January first.
    *
    * Twenty per cent a month in the growing and harvest months, nothing in the lean ones.
@@ -462,6 +477,8 @@ export const DEFAULT_CONFIG: CampaignConfig = {
   footprint: FOOTPRINT,
   supplyKinds: DEFAULT_SUPPLY_KINDS,
   forageYieldMultiplier: 5,
+  forageReach: { march: 0, rest: 1, occupation: 3, battle: null, rout: null },
+  forageConfiscates: true,
   //                J  F  M  A    M    J    J    A    S    O    N  D
   recoveryPerMonth: [0, 0, 0, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0, 0],
   startDate: '1815-06-01',

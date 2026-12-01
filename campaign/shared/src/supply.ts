@@ -80,6 +80,11 @@ export interface SupplyKind {
   /** Lowest band first; the last reaches 100. */
   readonly fillBands: readonly FillBand[];
   readonly onEmpty: EmptyRule;
+  /**
+   * Below this much, in the kind's measure at the formation's level, the referee hears of
+   * it: the first midnight it falls under. Absent: never.
+   */
+  readonly lowAt?: number;
 }
 
 export type SupplyKinds = Readonly<Record<string, SupplyKind>>;
@@ -157,6 +162,8 @@ export const FOOD: SupplyKind = {
   defaultDiscipline: 'full',
   fillBands: VDA_FILL_BANDS,
   onEmpty: { kind: 'force_discipline', level: 'starving' },
+  // Two days is a judgement: time for a despatch to reach somebody who can send bread.
+  lowAt: 2,
 };
 
 /**
@@ -177,6 +184,8 @@ export const EQUIPMENT: SupplyKind = {
   defaultDiscipline: 'normal',
   fillBands: VDA_FILL_BANDS,
   onEmpty: { kind: 'cannot_fight' },
+  // A judgement: a quarter of the usual load, about one more day's hard fighting.
+  lowAt: 5,
 };
 
 export const DEFAULT_SUPPLY_KINDS: SupplyKinds = { food: FOOD, equipment: EQUIPMENT };

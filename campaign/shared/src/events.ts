@@ -378,6 +378,26 @@ export type EventPayload =
   /** Midnight. Marked for the log and for provisions; the march cap does not read it. */
   | { readonly kind: 'day_rolled'; readonly toHours: number }
   /**
+   * Midnight: what a formation ate, where it came from, and what its rations did to it.
+   *
+   * Every amount is the one the night worked out, so replay subtracts rather than
+   * recomputes. `short` is need nothing could meet — men going hungry.
+   */
+  | {
+      readonly kind: 'day_supplied';
+      readonly unitId: string;
+      readonly used: Readonly<Record<string, number>>;
+      readonly foraged: Readonly<Record<string, number>>;
+      readonly short: Readonly<Record<string, number>>;
+      readonly moraleChange: number;
+      readonly fatigueChange: number;
+    }
+  /** Midnight: foragers took the growers' own food, and this is what each hex has left. */
+  | {
+      readonly kind: 'hex_stock_drawn';
+      readonly hexes: readonly { readonly hex: HexKey; readonly state: number }[];
+    }
+  /**
    * Midnight: ravaged country the armies have left gets back some of its food.
    *
    * Each hex's new share is written down rather than worked out on replay, so a change to

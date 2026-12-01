@@ -603,6 +603,22 @@ export function reduce(state: CampaignState, event: LoggedEvent): CampaignState 
       // hours, and fatigue starts again at a rest, whenever that falls.
       return { ...s, clockHours: Math.max(s.clockHours, p.toHours) };
 
+    case 'day_supplied': {
+      const unit = s.units.get(p.unitId);
+      if (unit === undefined) return s;
+      const supplies = { ...unit.supplies };
+      for (const [k, used] of Object.entries(p.used)) {
+        supplies[k] = Math.max(0, (supplies[k] ?? 0) - used);
+      }
+      return withUnit(s, {
+        ...unit,
+        supplies,
+        morale: Math.max(0, unit.morale + p.moraleChange),
+        fatigue: Math.min(100, Math.max(0, unit.fatigue + p.fatigueChange)),
+      });
+    }
+
+    case 'hex_stock_drawn':
     case 'hexes_recovered': {
       const hexStock = new Map(s.hexStock);
       for (const r of p.hexes) {

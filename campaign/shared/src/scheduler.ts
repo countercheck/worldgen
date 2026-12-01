@@ -51,6 +51,7 @@ import {
 import { REFEREE, type EventPayload, type LoggedEvent } from './events.js';
 import { key, type Hex, type HexKey } from './hex.js';
 import { recoveries } from './hexstock.js';
+import { midnight } from './midnight.js';
 import { fileSightings } from './knowledge.js';
 import {
   hasRested,
@@ -1193,6 +1194,15 @@ function simulate(state: CampaignState, world: World, base: CampaignConfig, rng:
       // column that marched through the night is still on its first day.
       if (hourStart > 0 && hourStart % HOURS_PER_DAY === 0) {
         emit({ kind: 'day_rolled', toHours: hourStart });
+        const night = midnight(world, cfg, s);
+        for (const d of night.supplied) emit({ kind: 'day_supplied', ...d });
+        if (night.drawn.length > 0) emit({ kind: 'hex_stock_drawn', hexes: night.drawn });
+        for (const l of night.low) {
+          raise('supply_low', commanderOf(s, l.unitId)?.id ?? null, l.unitId, hourStart, {
+            kind: l.kind,
+            remaining: l.remaining,
+          });
+        }
         const recovered = recoveries(cfg, s, hourStart);
         if (recovered.length > 0) emit({ kind: 'hexes_recovered', hexes: recovered });
       }

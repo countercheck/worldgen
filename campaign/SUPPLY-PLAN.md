@@ -245,10 +245,12 @@ food. That is a test with a generated world, not a constant chosen by eye.
   Austrian rule is a scenario taking it away.
 - **Demand** on a hex is the mouths standing on it × their ration multiplier. Double
   rations is double the mouths, as far as the farms can tell.
-- A formation's mouths spread evenly over the hexes in its forage reach. A hex inside
-  two formations' reach is shared between them.
-- **Forage taken** = `min(demand, (surplus + reserve) × state)`, shared pro rata
-  between the formations on the hex. Any shortfall comes out of the pool.
+- **Parties go where the food is.** A formation asks each hex in its reach in proportion
+  to what that hex holds, not evenly: spread evenly, a reach that took in barren ground
+  asked it for bread, and occupation fed worse than march beside rich farms. The whole
+  reach's surplus is taken first; only what is still wanted goes to the reserve. A hex
+  two formations reach gives what it has, shared by what each asked. Forage covers the
+  day's need and no more; any shortfall comes out of the pool.
 - **Confiscation ravages.** The share of what was taken that came out of
   `reserve × state` lowers `state` in proportion. Taking only surplus never does. Soft:
   no direct effect on the troops; tomorrow's forage is the cost.
@@ -273,11 +275,14 @@ share, so a later change to the rate cannot rewrite a campaign already played.
 per formation, in id order, each step its own recorded event — the reducer infers nothing:
 
 1. **Consume.** `perDay` kinds, mouths × discipline multiplier.
-2. **Forage.** From the hexes it occupies, if its formation and traits allow.
-3. **Ravage.** `hex_stock_drawn` per hex overdrawn.
-4. **Discipline effects.** Morale per day.
-5. **Raise a decision** the first midnight a kind falls under a configured number of
-   days — `out_of_provisions` exists already and becomes `supply_low` with the kind.
+2. **Forage.** From the hexes in its reach, if its formation and traits allow.
+3. **Ravage.** One `hex_stock_drawn` with every hex whose reserve was taken.
+4. **Discipline effects.** Morale and fatigue per day.
+
+Built in `midnight.ts`. Each formation's night is one `day_supplied` event: what came
+from its pool, what from the land, what went unmet, and the morale and fatigue change.
+5. **Raise a decision** the first midnight a kind falls under its `lowAt` (food: two
+   days) — `supply_low`, which replaces the never-raised `out_of_provisions`.
 6. **Empty rules.** Food at zero puts the unit on `starving` (`discipline_forced`); food
    back above zero restores the level it had.
 

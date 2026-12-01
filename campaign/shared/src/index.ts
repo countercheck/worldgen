@@ -21,6 +21,7 @@ export * from './fatigue.js';
 export * from './hex.js';
 export * from './hexstock.js';
 export * from './mask.js';
+export * from './midnight.js';
 export * from './movement.js';
 export * from './observe.js';
 export * from './recon.js';

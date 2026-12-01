@@ -2329,8 +2329,11 @@ describe('ravaged country at midnight', () => {
   it('recovers in a good month, except where an army is standing on it', () => {
     const { payloads } = advance(ravaged(), world, cfg, clean, { hours: 20 });
     expect(recovered(payloads)).toEqual([[{ hex: '20,20', state: 0.5 + 0.2 / 30 }]]);
-    // Written straight after midnight, so the day it belongs to is the one it follows.
-    expect(kinds(payloads).indexOf('hexes_recovered')).toBe(kinds(payloads).indexOf('day_rolled') + 1);
+    // Written at midnight, after the armies have eaten, so a hex ravaged tonight is not
+    // handed back its harvest before anybody took it.
+    const order = kinds(payloads);
+    expect(order.indexOf('hexes_recovered')).toBeGreaterThan(order.indexOf('day_rolled'));
+    expect(order.indexOf('hexes_recovered')).toBeGreaterThan(order.lastIndexOf('day_supplied'));
   });
 
   it('recovers nothing in a lean month', () => {
