@@ -250,7 +250,9 @@ food. That is a test with a generated world, not a constant chosen by eye.
   asked it for bread, and occupation fed worse than march beside rich farms. The whole
   reach's surplus is taken first; only what is still wanted goes to the reserve. A hex
   two formations reach gives what it has, shared by what each asked. Forage covers the
-  day's need and no more; any shortfall comes out of the pool.
+  day's need and no more; any shortfall comes out of the pool. **It never refills the
+  wagons, even in occupation** (decided 2026-12-01): an army living off the land eats
+  today's bread, and restocking is the depots' and convoys' job, in v2.
 - **Confiscation ravages.** The share of what was taken that came out of
   `reserve × state` lowers `state` in proportion. Taking only surplus never does. Soft:
   no direct effect on the troops; tomorrow's forage is the cost.
