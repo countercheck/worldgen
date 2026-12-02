@@ -144,11 +144,11 @@ export const dayOf = (hours: number): number => Math.floor(hours / HOURS_PER_DAY
 /**
  * Formations a town is keeping, and the town's hex.
  *
- * A town keeps `garrisonPerResident` soldiers a townsperson. Its posted garrison comes
- * first — a division posted to it and still standing in it, in any formation. Then any
- * formation camped with its head in the town, the earliest camp first: troops quartered
- * on the townspeople for the night. A column marching through, or one in a battle line or
- * spread out in occupation, is not quartered anywhere and forages as usual.
+ * A town keeps `garrisonPerResident` soldiers a townsperson: any formation camped with its
+ * head in the town, the earliest camp first — troops quartered on the townspeople. A
+ * garrison is fed the same way, and only while camped: its posting gives it no claim of
+ * its own. A column marching through, or one in a battle line or spread out in
+ * occupation, is not quartered anywhere and forages as usual.
  *
  * Each is kept whole or not at all: one that would take the town past what it can keep
  * goes back to its wagons and its foragers, and the country round the town pays for it.
@@ -156,32 +156,23 @@ export const dayOf = (hours: number): number => Math.floor(hours / HOURS_PER_DAY
 export function billets(
   world: World,
   cfg: Pick<CampaignConfig, 'garrisonPerResident'>,
-  s: Pick<CampaignState, 'postings' | 'units'>,
+  s: Pick<CampaignState, 'units'>,
 ): Map<string, HexKey> {
   const towns = new Map(world.settlements.map((t) => [key(t.coord), t.population]));
-  const headIn = (u: Unit): HexKey | null => {
-    const head = u.column[0];
-    if (head === undefined) return null;
-    const k = key(head);
-    return towns.has(k) ? k : null;
-  };
 
-  // Garrisons first, by id; then camps, by when they were made, then by id.
-  const garrisons: [Unit, HexKey][] = [];
+  // By when the camp was made, then by id.
   const camps: [Unit, HexKey][] = [];
   for (const u of [...s.units.values()].sort(byId)) {
-    if (isPatrol(u)) continue;
-    const at = headIn(u);
-    if (at === null) continue;
-    // A posting whose division has been moved off the town by hand is not one any more.
-    if (s.postings.get(u.id) === at) garrisons.push([u, at]);
-    else if (u.formation === 'rest' && u.formationChange == null) camps.push([u, at]);
+    if (isPatrol(u) || u.formation !== 'rest' || u.formationChange != null) continue;
+    const head = u.column[0];
+    if (head === undefined || !towns.has(key(head))) continue;
+    camps.push([u, key(head)]);
   }
   camps.sort(([a], [b]) => (a.campSinceHours ?? Infinity) - (b.campSinceHours ?? Infinity));
 
   const room = new Map<HexKey, number>();
   const out = new Map<string, HexKey>();
-  for (const [u, at] of [...garrisons, ...camps]) {
+  for (const [u, at] of camps) {
     const left = room.get(at) ?? (towns.get(at) ?? 0) * cfg.garrisonPerResident;
     const mouths = Math.max(0, u.paperStrength);
     if (mouths > left) continue;

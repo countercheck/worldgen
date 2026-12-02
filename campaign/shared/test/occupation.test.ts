@@ -196,28 +196,23 @@ describe('a garrison', () => {
     expect(run({ kind: 'post_garrison', unitId: 'd' }, hq, w, true).ok).toBe(true);
   });
 
-  it('costs its own wagons nothing while the town can keep it', () => {
+  it('is fed by its town only while camped, like any other formation', () => {
     const w = country(20000);
-    const s = run({ kind: 'post_garrison', unitId: 'd' }, stateOf([division('d', TOWN, 'occupation')]), w).state;
-    expect(s.postings.get('d')).toBe(key(TOWN));
-    const day = midnight(w, cfg, s).supplied.find((d) => d.unitId === 'd')!;
-    expect(day.used.food).toBeUndefined();
-    expect(day.foraged).toEqual({});
-    expect(day.billeted?.food).toBe(6000);
+    const post = (f: Formation) =>
+      run({ kind: 'post_garrison', unitId: 'd' }, stateOf([division('d', TOWN, f)]), w).state;
+    expect(billets(w, cfg, post('rest')).get('d')).toBe(key(TOWN));
+    expect(billets(w, cfg, post('occupation')).size).toBe(0);
   });
 
-  it('counts against the town with every other garrison; the one past it eats its own', () => {
+  it('has no claim on the town before troops that camped there first', () => {
     // Twenty thousand people keep ten thousand soldiers; two divisions of six are twelve.
     const w = country(20000);
-    let s = stateOf([division('a', TOWN, 'occupation'), division('b', TOWN, 'occupation')]);
-    s = run({ kind: 'post_garrison', unitId: 'a' }, s, w).state;
-    s = run({ kind: 'post_garrison', unitId: 'b' }, s, w).state;
-    expect([...billets(w, cfg, s).keys()]).toEqual(['a']);
-    const used = midnight(w, cfg, s).supplied.map((d) => [d.unitId, d.used.food ?? 0]);
-    expect(used).toEqual([
-      ['a', 0],
-      ['b', 6000],
+    let s = stateOf([
+      division('a', TOWN, 'rest', { campSinceHours: 2 }),
+      division('b', TOWN, 'rest', { campSinceHours: 1 }),
     ]);
+    s = run({ kind: 'post_garrison', unitId: 'a' }, s, w).state;
+    expect([...billets(w, cfg, s).keys()]).toEqual(['b']);
   });
 
   it('ends its posting when marched out, and the log says so', () => {
@@ -226,12 +221,6 @@ describe('a garrison', () => {
     const out = run({ kind: 'set_task', unitId: 'd', destination: { q: 14, r: 10 } }, s, w);
     expect(out.events.map((e) => e.payload.kind)).toEqual(['garrison_recalled', 'task_set']);
     expect(out.state.postings.size).toBe(0);
-  });
-
-  it('is not kept by the town once moved off it by hand', () => {
-    const w = country(20000);
-    const moved = stateOf([division('d', { q: 12, r: 10 })], { postings: new Map([['d', key(TOWN)]]) });
-    expect(billets(w, cfg, moved).size).toBe(0);
   });
 
   it('can be recalled, but only if posted', () => {
@@ -271,18 +260,15 @@ describe('troops quartered in a town', () => {
     expect(billets(w, cfg, stateOf([building])).size).toBe(0);
   });
 
-  it('come after the garrison, and the earliest camp first, while there is room', () => {
-    // Ten thousand soldiers' room: the garrison's six, then whoever camped first.
+  it('are taken earliest camp first, while there is room', () => {
+    // Ten thousand soldiers' room.
     const w = country(20000);
-    const s = stateOf(
-      [
-        division('garrison', TOWN, 'occupation'),
-        division('early', TOWN, 'rest', { paperStrength: 4000, campSinceHours: 2 }),
-        division('a-late', TOWN, 'rest', { paperStrength: 4000, campSinceHours: 5 }),
-      ],
-      { postings: new Map([['garrison', key(TOWN)]]) },
-    );
-    expect([...billets(w, cfg, s).keys()].sort()).toEqual(['early', 'garrison']);
+    const s = stateOf([
+      division('first', TOWN, 'rest', { campSinceHours: 1 }),
+      division('early', TOWN, 'rest', { paperStrength: 4000, campSinceHours: 2 }),
+      division('a-late', TOWN, 'rest', { paperStrength: 4000, campSinceHours: 5 }),
+    ]);
+    expect([...billets(w, cfg, s).keys()].sort()).toEqual(['early', 'first']);
   });
 
   it('are kept whole or not at all: a division too big for the town eats its own', () => {
