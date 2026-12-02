@@ -206,7 +206,8 @@ export function midnight(
   ): { got: Map<string, number>; taken: Map<HexKey, number> } => {
     const asks = new Map<HexKey, Map<string, number>>();
     for (const [unitId, want] of wants) {
-      if (want <= 0) continue;
+      // Fed to within rounding: asking the growers for a billionth would mark their hex.
+      if (want <= 1e-6) continue;
       const hexes = reach.get(unitId)!;
       const total = hexes.reduce((a, k) => a + tiers.get(k)![tier], 0);
       if (total <= 0) continue;

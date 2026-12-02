@@ -277,9 +277,10 @@ export interface CampaignConfig {
    * What a hex's harvest is worth to a foraging army, against one day of it.
    *
    * A day's surplus alone is far too little: a foraging party empties the barns, not this
-   * morning's milk. This stands for the barns. A judgement until calibrated against a
-   * generated world, so that a division in march column across rich country finds its
-   * day's food, as the rules have it.
+   * morning's milk. This stands for the barns. Calibrated against generated worlds so a
+   * division camped in rich friendly country — the best tenth of the map — finds its
+   * day's food from the surplus alone, as the rules have it, and one in poor country a
+   * tenth or so. See the forage-table test in `midnight.test.ts`.
    */
   readonly forageYieldMultiplier: number;
   /**
@@ -483,7 +484,7 @@ export const DEFAULT_CONFIG: CampaignConfig = {
   formationChangeHours: DEFAULT_FORMATION_CHANGE_HOURS,
   footprint: FOOTPRINT,
   supplyKinds: DEFAULT_SUPPLY_KINDS,
-  forageYieldMultiplier: 5,
+  forageYieldMultiplier: 24,
   forageReach: { march: 0, rest: 1, occupation: 3, battle: null, rout: null },
   forageConfiscates: true,
   combatFatiguePerHour: 1,

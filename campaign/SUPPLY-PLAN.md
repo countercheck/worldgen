@@ -225,6 +225,25 @@ forages from the barns, not from this morning's milk. The multiplier is set so V
 rule holds: a division in march column across rich friendly country finds its day's
 food. That is a test with a generated world, not a constant chosen by eye.
 
+**Calibrated (step 9): `forageYieldMultiplier` = 24.** VdA's forage table: a day's food
+is 10 points; friendly rich country gives 10 a day, hostile rich 5, poor 1. Since a
+formation eats when it makes camp, the test is an 8,000-strong division camped (rest,
+reach 1) and taking surplus only. "Rich" is the best tenth of the map's ground for it,
+"poor" the worst quarter. Measured on three organic worlds (32, 64 and 96 hexes a side):
+
+| Multiplier ×1 | best tenth | median | worst quarter |
+|---|---|---|---|
+| rest, surplus / need | 0.042–0.048 | 0.010–0.022 | 0.003–0.009 |
+| occupation, surplus / need | 0.18–0.21 | 0.06–0.12 | 0.02–0.07 |
+
+So ×24 gives a full day in rich country on all three worlds, 7–22% in poor (the rules'
+10%), and a quarter to a half in the middle. Occupation feeds a division in full on
+middling ground and several times over on rich — it is the feeding formation, as VdA
+means it. `townForageShare` stays 0.25: at ×24 a town holds about six days of its
+people's food. Not modelled: friendly against hostile country (VdA's 10 against 5);
+here hostile country is the referee forbidding or allowing confiscation.
+`midnight.test.ts` holds the rule on the fixture world.
+
 ### Who forages, and how much
 
 - **Forage reach, not footprint.** Foraging parties go out from where the troops stand,

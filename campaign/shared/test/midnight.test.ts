@@ -178,7 +178,7 @@ describe('eating', () => {
 
 describe('foraging', () => {
   // Thin country, so no formation here is fully fed and reach shows in what it finds.
-  const thin = farmland(20);
+  const thin = farmland(3);
   const at = (formation: Formation, column: Hex[]) => division('d', { formation, column });
   const marching = at('march', road({ q: 30, r: 30 }, 5));
   const resting = at('rest', [{ q: 30, r: 30 }]);
@@ -236,6 +236,46 @@ describe('foraging on a generated map', () => {
         foragedBy(real, cfg, division('d', { formation, column: [h.coord] }));
       expect(at('occupation'), `${h.coord.q},${h.coord.r}`).toBeGreaterThanOrEqual(at('rest') - 1e-6);
     }
+  });
+});
+
+/**
+ * The calibration of `forageYieldMultiplier`, against the rules' forage table: a day's food
+ * is ten points, and a division foraging in friendly rich country finds ten a day, in poor
+ * country one. A formation forages when it makes camp, so the test is a division camped,
+ * finding food without confiscating any — friendly country pays from its surplus.
+ *
+ * Rich is the best tenth of the map's ground for it, poor the worst quarter. Measured on
+ * three organic worlds (32, 64 and 96 hexes a side), the best tenth gave 4.2–4.8% of a day
+ * per unit of multiplier, so 24 holds the rule on all three.
+ */
+describe('the rules’ forage table, on a generated map', () => {
+  const real = parseWorld(
+    JSON.parse(readFileSync(new URL('./fixtures/world-32x32.json', import.meta.url), 'utf8')),
+  );
+  const men = 8000;
+  const friendly = { ...cfg, forageConfiscates: false };
+  const camped = (h: Hex) => division('d', { paperStrength: men, formation: 'rest', column: [h] });
+  const ranked = [...real.hexes.values()]
+    .filter((h) => !isWater(h))
+    .map((h) => ({ h, day: foragedBy(real, friendly, camped(h.coord)) / men }))
+    .sort((a, b) => a.day - b.day);
+  const at = (p: number) => ranked[Math.floor(p * ranked.length)]!;
+
+  it('feeds a division camped in rich country its whole day from the surplus', () => {
+    expect(at(0.9).day).toBeCloseTo(1, 9);
+  });
+
+  it('feeds one in poor country nearer a tenth than a day', () => {
+    expect(at(0.25).day).toBeLessThan(0.25);
+  });
+
+  it('does not feed one in middling country in full', () => {
+    expect(at(0.5).day).toBeLessThan(1);
+  });
+
+  it('takes nothing of the growers’ own in rich country, even where it may', () => {
+    expect(midnight(real, cfg, stateOf([camped(at(0.9).h.coord)])).drawn).toEqual([]);
   });
 });
 
