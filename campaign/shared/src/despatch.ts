@@ -51,6 +51,7 @@ import { astar, distance, key, neighbors, type Hex } from './hex.js';
 import { speedKmh } from './movement.js';
 import { publicContact, reconZone, type PublicContact, type Sighting } from './recon.js';
 import type { CampaignState } from './state.js';
+import { upgradeSupplied } from './supply.js';
 import { gradeOf, isPassable } from './terrain.js';
 import type { Formation, Unit, UnitReport } from './unit.js';
 import { riverSideBetween, TAG_FORD, type World, type WorldHex } from './world.js';
@@ -290,14 +291,19 @@ export const captorCopy = (d: Despatch): CapturedDespatch => ({
  * Logs written by older builds carry `kind` ('order', 'report', 'acknowledgement') and
  * `inReplyTo` on every despatch. The log is the campaign and cannot be rewritten, so the
  * reducer passes each one through here on the way in: the fields are dropped and the
- * despatch is an ordinary despatch, which is what every one of them now is.
+ * despatch is an ordinary despatch, which is what every one of them now is. The sender's
+ * return gets the same treatment for supply.
  */
 export function normaliseDespatch(d: Despatch): Despatch {
   const { kind: _kind, inReplyTo: _inReplyTo, ...rest } = d as Despatch & {
     kind?: unknown;
     inReplyTo?: unknown;
   };
-  return rest;
+  // A return written before supply had kinds says `provisions`; read it as the unit's are.
+  const report = rest.body.unitReport;
+  return report === undefined
+    ? rest
+    : { ...rest, body: { ...rest.body, unitReport: upgradeSupplied(report) } };
 }
 
 // ---- who may write to whom ---------------------------------------------

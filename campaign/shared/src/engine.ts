@@ -22,6 +22,7 @@
 import { type Commander, ridersOf, wouldCycle } from './commander.js';
 import { DEFAULT_CONFIG, type CampaignConfig } from './config.js';
 import { riverBetween } from './crossing.js';
+import { cascadeOf, combatUse } from './discipline.js';
 import { mayWriteTo, planRide, type DespatchBody } from './despatch.js';
 import { planMarch, roadHoursEnding } from './movement.js';
 import { advance, despatchNow } from './scheduler.js';
@@ -183,7 +184,38 @@ export type Command =
       readonly kind: 'set_standing_orders';
       readonly unitId: string;
       readonly orders: StandingOrders | null;
-    };
+    }
+  /**
+   * Put a formation on a ration or ammunition level: half rations, strict ammunition.
+   *
+   * With `cascade` (the default) it reaches every subordinate formation physically
+   * attached to it as well — see `cascadeOf`. A commander may give it only to the formation
+   * they ride with, and the server holds them to that and to the cascade; anyone further
+   * off gets it by despatch.
+   */
+  | {
+      readonly kind: 'set_discipline';
+      readonly unitId: string;
+      /** The kind of supply, by id: `food`. */
+      readonly supply: string;
+      readonly level: string;
+      readonly cascade?: boolean;
+    }
+  /**
+   * Referee: this formation fought for this many hours.
+   *
+   * By hand until combat exists. One command rather than a stat edit, so the log says a
+   * fight happened rather than that a number changed.
+   */
+  | { readonly kind: 'record_combat'; readonly unitId: string; readonly hours: number }
+  /**
+   * Referee: post this division as the garrison of the settlement it stands in.
+   *
+   * Only a division: anything smaller is a picket, and pickets are not tracked. Marching it
+   * anywhere ends the posting.
+   */
+  | { readonly kind: 'post_garrison'; readonly unitId: string }
+  | { readonly kind: 'recall_garrison'; readonly unitId: string };
 
 export type CommandKind = Command['kind'];
 
@@ -211,6 +243,9 @@ const REFEREE_ONLY: ReadonlySet<CommandKind> = new Set([
   'declare_battle',
   'end_battle',
   'set_daylight',
+  'record_combat',
+  'post_garrison',
+  'recall_garrison',
   // Tasks are the referee's, always. A commander writes prose; turning prose into a
   // march is the adjudication this whole design exists to keep in human hands.
   'set_task',
@@ -500,10 +535,69 @@ export function check( // eslint-disable-line complexity
       }
       break;
 
+    case 'set_discipline': {
+      requireUnit(cmd.unitId);
+      const kind = cfg.supplyKinds[cmd.supply];
+      if (kind === undefined || !Object.hasOwn(cfg.supplyKinds, cmd.supply)) {
+        v.push(hard(CODES.MALFORMED, `${cmd.supply} is not a kind of supply this campaign uses`));
+      } else if (!Object.hasOwn(kind.disciplines, cmd.level)) {
+        v.push(
+          hard(
+            CODES.MALFORMED,
+            `${cmd.level} is not a level of ${cmd.supply}: ${Object.keys(kind.disciplines).join(', ')}`,
+          ),
+        );
+      } else if (kind.disciplines[cmd.level]!.forcedOnly) {
+        // Soft: hunger puts a division on it, and a referee may. Nobody orders it.
+        v.push(soft(CODES.FORCED_ONLY, `no commander puts their troops on ${cmd.level}`));
+      }
+      break;
+    }
+
+    case 'post_garrison': {
+      const u = requireUnit(cmd.unitId);
+      if (u === undefined) break;
+      const head = u.column[0];
+      if (head === undefined || hexAt(world, head)?.settlementName == null) {
+        v.push(hard(CODES.MALFORMED, `${u.name} is not standing in a town or village`));
+      } else if (state.postings.has(u.id)) {
+        v.push(hard(CODES.MALFORMED, `${u.name} is already a garrison`));
+      } else if (state.tasks.get(u.id)?.complete === false) {
+        // Posted on its way through, it would be the garrison of a town it is leaving.
+        v.push(hard(CODES.MALFORMED, `${u.name} is marching; halt it before posting it`));
+      } else if (!isDivision(u)) {
+        v.push(soft(CODES.NOT_A_DIVISION, `only a division can be a garrison; anything smaller is a picket`));
+      }
+      break;
+    }
+
+    case 'recall_garrison':
+      requireUnit(cmd.unitId);
+      if (!state.postings.has(cmd.unitId)) {
+        v.push(hard(CODES.MALFORMED, `${cmd.unitId} is not a garrison`));
+      }
+      break;
+
+    case 'record_combat':
+      requireUnit(cmd.unitId);
+      if (!Number.isFinite(cmd.hours) || cmd.hours <= 0 || cmd.hours > 24) {
+        v.push(hard(CODES.MALFORMED, 'hours of fighting must be more than 0 and at most 24'));
+      }
+      break;
+
     case 'set_unit_stats': {
       const u = requireUnit(cmd.unitId);
       const problems = unitStatProblems(cmd.changes);
       for (const m of problems) v.push(hard(CODES.MALFORMED, m));
+      const named =
+        problems.length > 0
+          ? []
+          : [...Object.keys(cmd.changes.supplies ?? {}), ...Object.keys(cmd.changes.supplyCaps ?? {})];
+      for (const id of named) {
+        if (!Object.hasOwn(cfg.supplyKinds, id)) {
+          v.push(hard(CODES.MALFORMED, `${id} is not a kind of supply this campaign uses`));
+        }
+      }
       const change = problems.length === 0 ? cmd.changes.formationChange : undefined;
       if (u !== undefined && change != null) {
         // Hard: a change that finished in the past would complete on the next hour as if
@@ -799,7 +893,13 @@ export function decide( // eslint-disable-line complexity
         complete: next === undefined,
         viaIndex: 0,
       };
-      return [{ kind: 'task_set', task }];
+      // Marching a garrison out ends its posting, written down so the log says so.
+      return [
+        ...(state.postings.has(cmd.unitId)
+          ? [{ kind: 'garrison_recalled' as const, unitId: cmd.unitId }]
+          : []),
+        { kind: 'task_set', task },
+      ];
     }
 
     case 'set_formation': {
@@ -873,15 +973,14 @@ export function decide( // eslint-disable-line complexity
         // Zero, and meaning "not tracked" rather than "none left". A patrol is not a
         // formation in miniature: twenty troopers do not hold a line, do not run out of
         // food on a two-day ride, and are not worn down by a fatigue table written for a
-        // division. `isBroken` and `isStarving` read the parentage before the number, so
-        // nothing takes these zeroes for a crisis.
+        // division. `isBroken` and `emptySupplies` read the parentage before the number,
+        // so nothing takes these zeroes for a crisis.
         fatigue: 0,
         experience: parent.experience,
         morale: 0,
-        provisions: 0,
-        maxProvisions: 0,
-        equipment: 0,
-        maxEquipment: 0,
+        supplies: {},
+        supplyCaps: {},
+        disciplines: {},
         guns: 0,
         marchSpeedKmh: defaults.marchSpeedKmh,
         spacingM: defaults.spacingM,
@@ -937,8 +1036,16 @@ export function decide( // eslint-disable-line complexity
     case 'reassign_patrol':
       return [{ kind: 'patrol_reassigned', unitId: cmd.unitId, parentUnitId: cmd.parentUnitId }];
 
-    case 'teleport_unit':
-      return [{ kind: 'unit_teleported', unitId: cmd.unitId, column: cmd.column }];
+    case 'teleport_unit': {
+      // Put somewhere else by hand, a garrison has left its town, and the log says so.
+      const posted = state.postings.get(cmd.unitId);
+      const head = cmd.column[0];
+      const left = posted !== undefined && (head === undefined || key(head) !== posted);
+      return [
+        ...(left ? [{ kind: 'garrison_recalled' as const, unitId: cmd.unitId }] : []),
+        { kind: 'unit_teleported', unitId: cmd.unitId, column: cmd.column },
+      ];
+    }
 
     case 'reveal':
       return [{ kind: 'hexes_surveyed', commanderId: cmd.commanderId, coords: cmd.coords }];
@@ -978,6 +1085,42 @@ export function decide( // eslint-disable-line complexity
       return [
         { kind: 'daylight_set', sunriseHour: cmd.sunriseHour, sunsetHour: cmd.sunsetHour },
       ];
+
+    case 'set_discipline': {
+      const kind = cfg.supplyKinds[cmd.supply]!;
+      const unitIds =
+        cmd.cascade === false ? [cmd.unitId] : cascadeOf(state, cfg, cmd.unitId);
+      return [
+        {
+          kind: 'discipline_set',
+          supply: cmd.supply,
+          // The kind's own default is written as null: the unit then follows the kind.
+          level: cmd.level === kind.defaultDiscipline ? null : cmd.level,
+          unitIds,
+        },
+      ];
+    }
+
+    case 'post_garrison':
+      return [
+        { kind: 'garrison_posted', unitId: cmd.unitId, hex: key(state.units.get(cmd.unitId)!.column[0]!) },
+      ];
+
+    case 'recall_garrison':
+      return [{ kind: 'garrison_recalled', unitId: cmd.unitId }];
+
+    case 'record_combat': {
+      const unit = state.units.get(cmd.unitId)!;
+      return [
+        {
+          kind: 'combat_fought',
+          unitId: cmd.unitId,
+          hours: cmd.hours,
+          used: combatUse(cfg.supplyKinds, unit, cmd.hours),
+          fatigue: cmd.hours * cfg.combatFatiguePerHour,
+        },
+      ];
+    }
 
     case 'set_standing_orders':
       return [

@@ -57,6 +57,21 @@ export const prettyOrDash = (s: string | null): string => (s === null ? '—' : 
 /** `1 hex`, `4 hexes`. The one plural the console needs often enough to centralise. */
 export const hexes = (n: number): string => `${n} ${n === 1 ? 'hex' : 'hexes'}`;
 
+const MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
 export const copy = {
   // -------------------------------------------------------------------------
   // Getting in
@@ -249,6 +264,7 @@ export const copy = {
       rivers: 'Rivers',
       crossings: 'Fords and bridges',
       ports: 'Ports and ferries',
+      foraged: 'Foraged country',
     } as Record<string, string>,
     networks: 'Roads and rivers only',
     everything: 'Everything',
@@ -273,6 +289,9 @@ export const copy = {
   clock: {
     /** `Day 3, 14:00`. The reader's unit, as against the engine's hour count. */
     dayHour: (day: number, time: string): string => `Day ${day}, ${time}`,
+    /** `18 June 1815`: the calendar date, which is what the harvest goes by. */
+    date: (day: number, month: number, year: number): string =>
+      `${day} ${MONTHS[month - 1] ?? month} ${year}`,
     now: 'now',
     minutesAgo: (minutes: number): string => `${minutes} min ago`,
     hoursAgo: (hours: string): string => `${hours} h ago`,
@@ -334,10 +353,6 @@ export const copy = {
       paperStrength: 'Paper strength',
       fatigue: 'Fatigue',
       morale: 'Morale',
-      provisions: 'Provisions',
-      maxProvisions: 'Most provisions',
-      equipment: 'Equipment',
-      maxEquipment: 'Most equipment',
       guns: 'Guns',
       marchSpeedKmh: 'March speed, km/h',
       spacingM: 'Spacing, m a soldier',
@@ -544,7 +559,7 @@ export const copy = {
     gunfire_heard: 'hears guns',
     objective_reached: 'has arrived',
     despatch_arrived: 'has received a despatch',
-    out_of_provisions: 'is out of provisions',
+    supply_low: 'is running short',
     attacked: 'is under attack',
     column_blocked: 'has run into a column in its way',
     column_contested: 'is contesting a hex, and neither is the faster',
@@ -645,8 +660,7 @@ export const copy = {
     columnStrength: 'Strength',
     columnFatigue: 'Fatigue',
     supply: 'Supply',
-    supplyLine: (prov: number, maxProv: number, equip: number, maxEquip: number): string =>
-      `provisions ${prov}/${maxProv} · equipment ${equip}/${maxEquip}`,
+    supplyLine: (parts: readonly string[]): string => parts.join(' · '),
     columnDoing: 'Doing',
     underArms: (n: string): string => `${n} under arms`,
     morale: (has: number, max: number): string => `morale ${has}/${max}`,
@@ -751,6 +765,7 @@ export const copy = {
     needs: (k: string): string => `needs \`${k}\``,
     notText: (k: string): string => `\`${k}\` should be text`,
     notWhole: (k: string): string => `\`${k}\` should be a whole number of 0 or more`,
+    notAmount: (k: string): string => `\`${k}\` should be a number of 0 or more`,
     notOneOf: (k: string, v: string, allowed: readonly string[]): string =>
       `\`${k}: ${v}\` is not one of ${allowed.join(', ')}`,
     notHex: '`at` should be `{q: <number>, r: <number>}`',
@@ -764,11 +779,72 @@ export const copy = {
   },
 
   // -------------------------------------------------------------------------
+  // Supply
+  // -------------------------------------------------------------------------
+  supply: {
+    /** The kinds a campaign registers. One not named here shows its id, tidied. */
+    names: { food: 'Food', equipment: 'Equipment' } as Readonly<Record<string, string>>,
+    /** Ration and ammunition levels, as a return would put them. */
+    levels: {
+      starving: 'starving',
+      quarter: 'quarter rations',
+      half: 'half rations',
+      full: 'full rations',
+      generous: 'generous rations',
+      strict: 'sparing with ammunition',
+      normal: 'normal ammunition',
+      free: 'free with ammunition',
+    } as Readonly<Record<string, string>>,
+    /** What a pool is counted in, plural. */
+    measures: { days: 'days', hours: 'hours', km: 'km' } as Readonly<Record<string, string>>,
+    /** Lasts for ever: nothing is being used up. */
+    unending: 'not being used',
+    empty: (name: string): string => `Out of ${name.toLowerCase()}.`,
+    /** The referee's editor: how long it lasts at the usual level, and what a soldier carries. */
+    editAmount: (name: string, measure: string, level: string): string =>
+      `${name}, ${measure} on ${level}`,
+    editCap: (name: string, measure: string): string => `${name}, ${measure} a soldier carries`,
+    /** What the formation's supply is worth in a battle, as the rules read it at the start. */
+    dice: 'Supply in battle',
+    diceValue: (n: number): string =>
+      n === 0 ? 'no effect' : `${n > 0 ? '+' : '−'}${Math.abs(n)} ${Math.abs(n) === 1 ? 'die' : 'dice'}`,
+    diceHint: 'Each kind scored by how full it is, added, rounded away from zero',
+    /** Starving, and what it goes back to once fed. */
+    forced: (level: string, back: string): string =>
+      `On ${level} — back to ${back} once it can be fed in full.`,
+    garrison: 'Garrison of',
+    garrisonHint: 'Its food is not counted while the town can keep every garrison posted there',
+
+    // The orders panel: rations and ammunition.
+    ordersHeading: 'Rations and ammunition',
+    blurbOwn: 'For the formation you ride with, and every formation of yours touching it.',
+    blurbReferee: 'Any formation. Passed down, it reaches every subordinate touching it.',
+    passDown: 'Pass down to attached formations',
+    give: 'Give the order',
+    forcedNote: 'Starving men are not put on rations: the order takes effect once they are fed.',
+
+    // The referee's: fighting, and garrisons.
+    refereeHeading: 'Fighting and garrisons',
+    foughtFor: 'Hours of fighting',
+    recordFight: 'Record the fight',
+    fightBlurb: 'Uses ammunition at the formation’s level and adds the rules’ fatigue an hour.',
+    post: 'Post as garrison',
+    recall: 'Recall the garrison',
+    notInTown: 'Not standing in a town or village.',
+    postedIn: (town: string): string => `Garrison of ${town}.`,
+
+    // The referee's queue.
+    low: (name: string, left: string): string => `${name}: ${left} left.`,
+    disengage: 'Starving: must disengage.',
+    surrender: 'Starving and broken: surrenders.',
+    cannotFight: (names: string): string => `Out of ${names.toLowerCase()}: cannot fight.`,
+  },
+
+  // -------------------------------------------------------------------------
   // The sidebar panels
   // -------------------------------------------------------------------------
   unit: {
     broken: 'Broken — must rout.',
-    starving: 'Out of provisions — cannot march or fight.',
 
     strengthHeading: 'Strength',
     paperStrength: 'PaperStrength',
@@ -780,8 +856,6 @@ export const copy = {
     guns: 'Guns',
     fatigue: 'Fatigue',
     morale: 'Morale',
-    provisions: 'Provisions',
-    equipment: 'Equipment',
 
     /** A patrol carries none of its own, and what is shown is its parent's. */
     patrolOrphaned: 'A detachment. Its parent is out of sight.',
@@ -842,7 +916,6 @@ export const copy = {
     paperStrength: 'PaperStrength',
     fatigue: 'Fatigue',
     fatigueValue: (n: number): string => `${n} of 100`,
-    provisions: 'Provisions',
     formation: 'Formation',
     drift: (km: number): string =>
       `Where they are now is not something you know. At infantry pace they could be anywhere within ${km} km of that hex by now.`,
@@ -1141,7 +1214,7 @@ export const copy = {
         {
           heading: 'Wants a decision',
           body: [
-            'Each time the clock stops, the reason joins the queue at the top of the sidebar: a column has come into contact, cannot get across a river, has arrived, is out of provisions, has received a despatch, and so on.',
+            'Each time the clock stops, the reason joins the queue at the top of the sidebar: a column has come into contact, cannot get across a river, has arrived, is out of food, has received a despatch, and so on.',
             'Each card carries the controls to answer it. March them somewhere points the formation somewhere new. Dealt with clears the card. When two columns contest a hex and neither is faster, Give it to … settles who has it. Dealt with settles nothing, and they will ask again.',
             'A despatch arriving is a decision too: read it, then march the addressee’s formation as the orders say.',
             'A patrol running into something tells you how many dice to roll: any 1 and the patrol is lost, otherwise it falls back 2 km.',

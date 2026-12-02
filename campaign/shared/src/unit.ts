@@ -12,8 +12,9 @@
  */
 
 import type { Hex } from './hex.js';
+import type { SupplyKinds } from './supply.js';
 
-export type UnitKind = 'infantry' | 'cavalry' | 'hq' | 'artillery_reserve' | 'garrison' | 'convoy';
+export type UnitKind = 'infantry' | 'cavalry' | 'hq' | 'artillery_reserve' | 'convoy';
 
 /** Every kind, in the order a form offers them. */
 export const UNIT_KINDS: readonly UnitKind[] = [
@@ -21,7 +22,6 @@ export const UNIT_KINDS: readonly UnitKind[] = [
   'cavalry',
   'hq',
   'artillery_reserve',
-  'garrison',
   'convoy',
 ];
 
@@ -40,7 +40,7 @@ export type Trait =
   | 'very_fast'
   /** A longer baggage tail: spacing multiplier between 110% and 200%. */
   | 'long_tail'
-  /** Recovers provisions in the field, given scenario conditions. */
+  /** May forage for food in the field, given scenario conditions. */
   | 'foraging'
   /** Can build, repair and demolish bridges. */
   | 'pontooneers';
@@ -180,12 +180,22 @@ export interface Unit {
   readonly experience: Experience;
   /** Willingness to stand. At 0 the unit breaks and must rout. */
   readonly morale: number;
-  /** Food. At 0 the unit can neither march nor fight. */
-  readonly provisions: number;
-  readonly maxProvisions: number;
-  /** Ammunition. At 0 the unit disengages immediately. */
-  readonly equipment: number;
-  readonly maxEquipment: number;
+  /**
+   * What it carries, by kind of supply, in each kind's absolute measure: soldier-days of
+   * food, soldier-hours of combat. See `supply.ts`.
+   */
+  readonly supplies: Readonly<Record<string, number>>;
+  /** What each soldier carries, by kind, where it differs from the kind's default. */
+  readonly supplyCaps: Readonly<Record<string, number>>;
+  /** Ration and ammunition levels, by kind, where not the kind's default. */
+  readonly disciplines: Readonly<Record<string, string>>;
+  /**
+   * Kinds whose level hunger has forced, and the level each was on before — the one it goes
+   * back to when it can be fed again. Null: the kind's default. Absent: nothing forced.
+   *
+   * An order given meanwhile changes this, not the level: it takes effect when food comes.
+   */
+  readonly forcedFrom?: Readonly<Record<string, string | null>>;
   readonly guns: number;
 
   /** Base march speed in km/h before terrain grade and traits. */
@@ -257,6 +267,13 @@ export interface Unit {
    */
   readonly campMissing?: number;
   readonly campIll?: number;
+
+  /**
+   * The last campaign day this formation has eaten for — day 0 runs from hour 0 to 24. It
+   * eats once a day: when it makes camp, or at midnight if it made none. Absent until it
+   * first eats, and on units logged before the camp hour was when.
+   */
+  readonly fedDay?: number;
 
   /** Corps grouping. Presentation and combat only — everything tracks individually. */
   readonly corps: string | null;
@@ -330,20 +347,21 @@ export const maxMorale = (
 export const isBroken = (u: Unit): boolean => !isPatrol(u) && u.morale <= 0;
 
 /**
- * At zero provisions a unit can neither march nor fight.
+ * The kinds of supply this formation has run out of, in registration order.
  *
- * Never a patrol, for the same reason: a patrol carries no supply, and reading its zero as
- * starvation would freeze every picket in the field on the hour it was sent out.
+ * Never a patrol, for the same reason: a patrol carries no supply, and reading its empty
+ * pools as a crisis would alarm the referee about every picket in the field.
  */
-export const isStarving = (u: Unit): boolean => !isPatrol(u) && u.provisions <= 0;
+export const emptySupplies = (u: Unit, kinds: SupplyKinds): string[] =>
+  isPatrol(u) ? [] : Object.keys(kinds).filter((id) => (u.supplies[id] ?? 0) <= 0);
 
 /**
  * Whether this unit is a division for rules that distinguish one.
  *
  * Courier interception and patrol contact both add a die "if the enemy is a division",
- * and garrisons and convoys are neither. Nor is a patrol: twenty troopers ride as cavalry
- * and would otherwise pass the kind test, which would hand a picket the die the rules give
- * to the division it was detached from.
+ * and a headquarters or a convoy is not. A garrison is a division on a posting, so it is.
+ * Nor is a patrol: twenty troopers ride as cavalry and would otherwise pass the kind test,
+ * which would hand a picket the die the rules give to the division it was detached from.
  */
 export const isDivision = (u: Unit): boolean =>
   !isPatrol(u) &&
@@ -392,7 +410,10 @@ export interface UnitReport {
   readonly paperStrength: number;
   readonly fatigue: number;
   readonly formation: Formation;
-  readonly provisions: number;
+  /** What it carried as of `atHours`. Same shape as the unit's, so days are worked out alike. */
+  readonly supplies: Readonly<Record<string, number>>;
+  readonly supplyCaps: Readonly<Record<string, number>>;
+  readonly disciplines: Readonly<Record<string, string>>;
   readonly corps: string | null;
 }
 
@@ -408,7 +429,9 @@ export const reportOf = (unit: Unit, atHours: number): UnitReport => ({
   paperStrength: unit.paperStrength,
   fatigue: unit.fatigue,
   formation: unit.formation,
-  provisions: unit.provisions,
+  supplies: unit.supplies,
+  supplyCaps: unit.supplyCaps,
+  disciplines: unit.disciplines,
   corps: unit.corps,
 });
 
@@ -420,6 +443,5 @@ export const KIND_DEFAULTS: Readonly<
   cavalry: { marchSpeedKmh: 5, spacingM: 3 },
   hq: { marchSpeedKmh: 5, spacingM: 1 },
   artillery_reserve: { marchSpeedKmh: 3, spacingM: 3 },
-  garrison: { marchSpeedKmh: 3, spacingM: 0.5 },
   convoy: { marchSpeedKmh: 1, spacingM: 3 },
 };

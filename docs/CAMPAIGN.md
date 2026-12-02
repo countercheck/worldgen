@@ -211,6 +211,83 @@ passes itself down the chain: a despatch arriving at a commander nobody is playi
 the referee's queue like any other. This rule is hard, so not even the referee can force a
 despatch past it.
 
+### Supply
+
+The full design and the reasons for it are in `campaign/SUPPLY-PLAN.md`; this is what a
+referee needs at the table.
+
+**Kinds of supply are whatever the scenario registers.** The Napoleonic default has two,
+each kept as an absolute pool rather than VdA's percentage, and shown to players as time:
+
+| Kind | Kept in | Carried | Used | Running low | Empty |
+|---|---|---|---|---|---|
+| Food | soldier-days | 7 days a man | 1 a man a day, × the ration level | under 2 days | forced onto *starving* |
+| Equipment | soldier-hours of combat | 20 hours a man | 1 a man per hour of fighting, × the ammunition level | under 5 hours | cannot fight |
+
+A pool shrinks with nothing but use: losses leave the same bread to fewer mouths. Its
+fullness gives VdA's battle dice, −1 to +1 for each kind, summed and rounded away from
+zero — which reproduces the rules' 5 × 5 table cell for cell.
+
+**Ration and ammunition levels are standing orders**, kept on the formation until changed
+and flagged in every report while not the default.
+
+| Food | Eats | Dice | Fatigue a march hour | A day |
+|---|---|---|---|---|
+| generous | 1.5 | 0 | 0 | +2 morale; fatigue recovers ×1.25 at rest |
+| full | 1 | 0 | 0 | — |
+| half | 0.5 | −1 | +0.5 | −1 morale; no recovery at rest |
+| quarter | 0.25 | −2 | +1 | −3 morale; no recovery at rest |
+| starving | 0 | −3 | +2 | −5 morale, +5 fatigue; no recovery |
+
+Ammunition is *sparing* (0.7, −1 die), *normal*, or *free* (1.5, +1 die). A commander sets
+the level of the formation they ride with, and it reaches every formation of theirs whose
+column touches it; anyone further off gets it by despatch. Only the referee can impose
+starving.
+
+**A formation eats once a day**: at the hour it makes camp, or at midnight if it made
+none. What it needs comes first from foraging, then from its wagons. A formation that
+cannot be fed in full goes onto *starving* and remembers its ordered level; the first day
+it is fed in full it goes back. An order given while starving changes the level it goes
+back to. On contact a starving formation disengages, and surrenders only if broken; the
+referee's contact decision says so.
+
+**Foraging** in occupation is open to every formation; on the march and at rest it needs
+the `foraging` trait — the French way of living off the country while moving, where other
+armies of the period waited for their wagons (`forageWithoutTrait`). It reaches out from
+where the troops stand:
+
+| Formation | Reach | |
+|---|---|---|
+| march | 0 | the road it is on |
+| rest | 1 hex | about 7 hexes round a camp |
+| occupation | 3 hexes | about 37 hexes — VdA's 5 × 10 km, and the way an army lives off the country |
+| battle, rout | none | |
+
+Each hex holds what the generator's rural population grows, in two tiers: the **surplus**
+that goes to market, which can be taken every day at no cost, and the growers' own
+**reserve**, which foragers take only once the surplus is gone, unless the scenario
+forbids it (`forageConfiscates`). Taking the reserve **ravages** the hex. Ravaged country
+gets back 20% a month from April to October and nothing in winter, and not at all while
+troops stand on it — so at campaign scale, ravaged is close to permanent. A town's people
+add to its hex's reserve (`townForageShare`), so occupying a town feeds well and strips it.
+
+`forageYieldMultiplier` (24) is calibrated against VdA's forage table: a division camped in
+the richest tenth of the map finds its whole day from the surplus, and one in poor country
+about a tenth. The *Foraged country* map layer shows what has been stripped: the referee
+sees all of it, and a commander sees what is in sight now and the rest as it looked when
+they last saw it. Foraging
+covers the day's need and never refills the wagons; restocking is depots and convoys, which
+are not built yet.
+
+**Fighting** is entered by the referee as hours fought: it uses ammunition at the
+formation's level and adds a point of fatigue an hour.
+
+**Garrisons** are divisions posted to a settlement by the referee, recalled when ordered to
+march. A posting changes nothing about how they eat. Anything smaller than a division is a
+picket, not a formation.
+
+**Time.** The clock has a calendar (`startDate`), which the seasons of recovery read.
+
 ---
 
 ## How it is built
@@ -285,9 +362,10 @@ both languages.
 
 ## What is deferred
 
-Combat, fatigue accumulation, provisions and equipment consumption, depots and convoys, the
-terrain muting of gunfire, and sub-commander personalities. Every stat field is on `Unit`
-already and the midnight tick is scheduled, so these are additions rather than migrations.
+Combat itself, depots, convoys and lines of communication, capture and plunder, the
+terrain muting of gunfire, and sub-commander personalities (who would choose an NPC's
+rations; the referee does for now). Depots are one more source feeding a formation's
+pools, so they are an addition to the supply rules rather than a migration.
 
 The largest deferred piece is the **issued map**: a per-faction survey, generated once, that
 is accurate about coastlines, elevation, major rivers and highways and *wrong* about minor

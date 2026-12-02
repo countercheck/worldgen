@@ -24,6 +24,7 @@ import type { Despatch, PendingDecision, Task, Unit } from '@campaign/shared';
 
 import { ageLabel, dayHour } from '../board.js';
 import { copy, triggerLabel } from '../copy.js';
+import { amount, supplyName } from '../supply.js';
 import type { CommanderLabel } from '../despatch.js';
 
 export function DecisionQueue({
@@ -149,6 +150,12 @@ function Context({ decision }: { decision: PendingDecision }) { // eslint-disabl
     dice?: number;
     text?: string;
     riderFaction?: string;
+    /** `supply_low`: which kind, how long it lasts, and what that is counted in. */
+    kind?: string;
+    remaining?: number;
+    measure?: string | null;
+    /** `enemy_contact`: what the rules say a hungry or empty-handed division must do. */
+    supply?: { onContact: string | null; broken: boolean; cannotFight: readonly string[] };
   };
 
   // A player talking to the referee. Their words, in full, as they wrote them.
@@ -156,14 +163,22 @@ function Context({ decision }: { decision: PendingDecision }) { // eslint-disabl
     return <p className="prose-read">{c.text ?? ''}</p>;
   }
 
+  if (decision.trigger === 'supply_low' && c.kind !== undefined) {
+    const left = `${amount(c.remaining ?? 0)} ${c.measure == null ? '' : (copy.supply.measures[c.measure] ?? c.measure)}`;
+    return <p className="muted small">{copy.supply.low(supplyName(c.kind), left.trim())}</p>;
+  }
+
   if (c.contacts !== undefined && c.contacts.length > 0) {
     return (
-      <p className="muted small">
-        {copy.referee.columnsSeen(
-          c.contacts.length,
-          c.contacts.map((x) => `${x.coord.q}, ${x.coord.r}`).join(' · '),
-        )}
-      </p>
+      <>
+        <p className="muted small">
+          {copy.referee.columnsSeen(
+            c.contacts.length,
+            c.contacts.map((x) => `${x.coord.q}, ${x.coord.r}`).join(' · '),
+          )}
+        </p>
+        {c.supply !== undefined && <SupplyRule rule={c.supply} />}
+      </>
     );
   }
 
@@ -212,6 +227,26 @@ function Context({ decision }: { decision: PendingDecision }) { // eslint-disabl
   }
 
   return null;
+}
+
+/** What the rules say a starving or empty-handed division does on meeting the enemy. */
+function SupplyRule({
+  rule,
+}: {
+  rule: { onContact: string | null; broken: boolean; cannotFight: readonly string[] };
+}) {
+  return (
+    <>
+      {rule.onContact !== null && (
+        <p className="bad small">{rule.broken ? copy.supply.surrender : copy.supply.disengage}</p>
+      )}
+      {rule.cannotFight.length > 0 && (
+        <p className="bad small">
+          {copy.supply.cannotFight(rule.cannotFight.map(supplyName).join(', '))}
+        </p>
+      )}
+    </>
+  );
 }
 
 /**

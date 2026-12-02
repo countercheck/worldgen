@@ -37,7 +37,8 @@ import { formationsTouch } from './despatch.js';
 import type { EventPayload } from './events.js';
 import { sightingEvents } from './knowledge.js';
 import { unkey, type HexKey } from './hex.js';
-import { commandVisible } from './recon.js';
+import { stockState } from './hexstock.js';
+import { commandVisible, commanderVisible } from './recon.js';
 import type { CampaignState } from './state.js';
 import { reportOf } from './unit.js';
 import type { World } from './world.js';
@@ -114,6 +115,30 @@ export function reportEvents(state: CampaignState, cfg: CampaignConfig): EventPa
   return out;
 }
 
+/**
+ * Stripped country each commander can see, where it differs from what they remember.
+ *
+ * Read over what they see now — their columns and their recon — the same ground their view
+ * shows live. Anything out of sight keeps the state they last saw, however it has changed.
+ */
+export function stockSightingEvents(
+  state: CampaignState,
+  world: World,
+  cfg: CampaignConfig,
+): EventPayload[] {
+  const out: EventPayload[] = [];
+  for (const commanderId of commanderIds(state)) {
+    const seen = state.knowledge.get(commanderId)?.stockSeen;
+    const hexes: { hex: HexKey; state: number }[] = [];
+    for (const k of [...commanderVisible(state, world, cfg, commanderId)].sort()) {
+      const now = stockState(state, k);
+      if (now !== (seen?.get(k) ?? 1)) hexes.push({ hex: k, state: now });
+    }
+    if (hexes.length > 0) out.push({ kind: 'stock_seen', commanderId, hexes });
+  }
+  return out;
+}
+
 /** Everything a command produced that nobody had to be told. */
 export const knowledgeEvents = (
   state: CampaignState,
@@ -123,6 +148,7 @@ export const knowledgeEvents = (
   ...observationEvents(state, world, cfg),
   ...reportEvents(state, cfg),
   ...sightingEvents(state, world, cfg),
+  ...stockSightingEvents(state, world, cfg),
 ];
 
 /** Whether anybody would learn anything new right now. */

@@ -19,7 +19,8 @@ import {
   GRADES,
   isBroken,
   isPatrol,
-  isStarving,
+  emptySupplies,
+  supplyStatuses,
   marchCapHours,
   marchHoursLeft,
   maxMorale,
@@ -33,6 +34,24 @@ import {
 import { copy, hexes, prettify } from '../copy.js';
 
 import { Bar, Field, Row, Section } from './parts.js';
+import { battleDice, levelName, supplyName, supplyText } from '../supply.js';
+
+/** One bar per kind of supply: how full, and how long it lasts at the level it is on. */
+function SupplyBars({ unit, cfg }: { unit: Unit; cfg: CampaignConfig }) {
+  return (
+    <>
+      {supplyStatuses(cfg.supplyKinds, unit).map((s) => (
+        <Bar
+          key={s.kind.id}
+          label={supplyName(s.kind.id)}
+          value={s.fill}
+          max={1}
+          text={supplyText(s)}
+        />
+      ))}
+    </>
+  );
+}
 
 export function UnitPanel({ // eslint-disable-line complexity
   unit,
@@ -43,6 +62,7 @@ export function UnitPanel({ // eslint-disable-line complexity
   parent,
   cfg = DEFAULT_CONFIG,
   clockHours,
+  garrisonOf,
 }: {
   unit: Unit;
   name: string;
@@ -56,6 +76,8 @@ export function UnitPanel({ // eslint-disable-line complexity
   cfg?: CampaignConfig;
   /** The campaign clock: the cap is read over the twenty-four hours up to it. */
   clockHours: number;
+  /** The town it is the garrison of, by name, if it is on a posting. */
+  garrisonOf?: string | undefined;
 }) {
   const lengthKm = columnLengthKm(unit);
   const speed = unitSpeedKmh(cfg, unit, 'road');
@@ -76,7 +98,25 @@ export function UnitPanel({ // eslint-disable-line complexity
           </div>
         </div>
         {isBroken(unit) && <p className="bad">{copy.unit.broken}</p>}
-        {isStarving(unit) && <p className="bad">{copy.unit.starving}</p>}
+        {emptySupplies(unit, cfg.supplyKinds).map((id) => (
+          <p key={id} className="bad">
+            {copy.supply.empty(supplyName(id))}
+          </p>
+        ))}
+        {/* Hunger's level, and the one it goes back to: an order given meanwhile lands
+            there, so this is also where a commander sees that it did. */}
+        {Object.entries(unit.forcedFrom ?? {}).map(([id, back]) => {
+          const kind = cfg.supplyKinds[id];
+          if (kind === undefined) return null;
+          return (
+            <p key={`forced:${id}`} className="bad">
+              {copy.supply.forced(
+                levelName(unit.disciplines[id] ?? kind.defaultDiscipline),
+                levelName(back ?? kind.defaultDiscipline),
+              )}
+            </p>
+          );
+        })}
       </Section>
 
       <Section title={copy.unit.strengthHeading}>
@@ -99,16 +139,7 @@ export function UnitPanel({ // eslint-disable-line complexity
                 value={parent.morale}
                 max={maxMorale(parent, cfg.maxMorale)}
               />
-              <Bar
-                label={copy.unit.provisions}
-                value={parent.provisions}
-                max={parent.maxProvisions}
-              />
-              <Bar
-                label={copy.unit.equipment}
-                value={parent.equipment}
-                max={parent.maxEquipment}
-              />
+              <SupplyBars unit={parent} cfg={cfg} />
             </>
           )
         ) : (
@@ -135,12 +166,15 @@ export function UnitPanel({ // eslint-disable-line complexity
               value={unit.morale}
               max={maxMorale(unit, cfg.maxMorale)}
             />
-            <Bar
-              label={copy.unit.provisions}
-              value={unit.provisions}
-              max={unit.maxProvisions}
+            <SupplyBars unit={unit} cfg={cfg} />
+            <Row
+              label={copy.supply.dice}
+              value={copy.supply.diceValue(battleDice(cfg.supplyKinds, unit))}
+              hint={copy.supply.diceHint}
             />
-            <Bar label={copy.unit.equipment} value={unit.equipment} max={unit.maxEquipment} />
+            {garrisonOf !== undefined && (
+              <Row label={copy.supply.garrison} value={garrisonOf} hint={copy.supply.garrisonHint} />
+            )}
           </>
         )}
       </Section>

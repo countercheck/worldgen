@@ -104,7 +104,8 @@ export type DecisionTrigger =
   | 'objective_reached'
   /** A despatch arrived. Somebody has to read the prose and decide what it means. */
   | 'despatch_arrived'
-  | 'out_of_provisions'
+  /** A kind of supply fell below its `lowAt` at midnight. `context.kind` says which. */
+  | 'supply_low'
   | 'attacked'
   /** A column's head ran into ground another column is standing on. */
   | 'column_blocked'
@@ -123,7 +124,7 @@ export const DECISION_TRIGGERS: readonly DecisionTrigger[] = [
   'gunfire_heard',
   'objective_reached',
   'despatch_arrived',
-  'out_of_provisions',
+  'supply_low',
   'attacked',
   'column_blocked',
   'column_contested',

@@ -186,6 +186,18 @@ export interface ClientView {
    * the despatch.
    */
   readonly standingOrders: Readonly<Record<string, StandingOrders>>;
+  /**
+   * What is left of the country's food, 0 to 1, for hexes foraged below whole.
+   *
+   * Every hex for a referee. For a commander, only ground they can see from where they
+   * stand: the fields their own men have stripped, not how hungry the enemy's country is.
+   */
+  readonly hexStock: Readonly<Record<HexKey, number>>;
+  /**
+   * Divisions on a garrison posting, to the town's hex. Every one for a referee; for a
+   * commander, only the formation they ride with.
+   */
+  readonly postings: Readonly<Record<string, HexKey>>;
 
   // ---- the referee's, and only their ------------------------------------
   /** Every despatch in the campaign, routes and fates and all. Empty for a commander. */
@@ -287,6 +299,8 @@ export function viewFor(input: ViewInput, role: Role): ClientView {
       standingOrders: Object.fromEntries(
         [...state.standingOrders].sort(([a], [b]) => (a < b ? -1 : 1)),
       ),
+      hexStock: Object.fromEntries([...state.hexStock].sort(([a], [b]) => (a < b ? -1 : 1))),
+      postings: Object.fromEntries([...state.postings].sort(([a], [b]) => (a < b ? -1 : 1))),
       despatches: [...state.despatches.values()].sort(
         (a, b) => a.sentAtHours - b.sentAtHours || (a.id < b.id ? -1 : 1),
       ),
@@ -324,6 +338,8 @@ export function viewFor(input: ViewInput, role: Role): ClientView {
       captured: [],
       task: null,
       standingOrders: {},
+      hexStock: {},
+      postings: {},
       despatches: [],
       decisions: [],
       tasks: [],
@@ -387,6 +403,20 @@ export function viewFor(input: ViewInput, role: Role): ClientView {
     standingOrders: (() => {
       const own = state.standingOrders.get(me.unitId);
       return own === undefined ? {} : { [me.unitId]: own };
+    })(),
+    // What they see now, live; everywhere else, what it looked like when they last saw it.
+    hexStock: (() => {
+      const known = new Map(state.knowledge.get(me.id)?.stockSeen);
+      for (const k of visible) {
+        const now = state.hexStock.get(k);
+        if (now === undefined) known.delete(k);
+        else known.set(k, now);
+      }
+      return Object.fromEntries([...known].sort(([a], [b]) => (a < b ? -1 : 1)));
+    })(),
+    postings: (() => {
+      const hex = state.postings.get(me.unitId);
+      return hex === undefined ? {} : { [me.unitId]: hex };
     })(),
     despatches: [],
     decisions: [],

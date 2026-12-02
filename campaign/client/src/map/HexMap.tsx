@@ -86,6 +86,7 @@ export function HexMap({
   route,
   plans,
   battle,
+  foraged,
   visible,
   surveyed,
   washMode,
@@ -117,6 +118,8 @@ export function HexMap({
   plans?: readonly Plan[] | undefined;
   /** Ground being fought over. */
   battle?: ReadonlySet<HexKey> | undefined;
+  /** What is left of foraged country, by hex, for those below whole. */
+  foraged?: ReadonlyMap<HexKey, number> | undefined;
   /**
    * Ground under observation from the formation the viewer rides with, and ground their
    * command has covered at some point. Both empty for a referee, who sees everything.
@@ -286,6 +289,7 @@ export function HexMap({
       route,
       plans,
       battle,
+      foraged: layers.foraged ? foraged : undefined,
     });
   }, [
     marks,
@@ -300,6 +304,8 @@ export function HexMap({
     route,
     plans,
     battle,
+    foraged,
+    layers.foraged,
   ]);
 
   const local = useCallback((e: React.PointerEvent | React.WheelEvent): Point => {

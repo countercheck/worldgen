@@ -119,10 +119,9 @@ function division(
     fatigue: 0,
     experience: 0,
     morale: 30,
-    provisions: 40,
-    maxProvisions: 40,
-    equipment: 30,
-    maxEquipment: 30,
+    supplies: {},
+    supplyCaps: {},
+    disciplines: {},
     guns: 6,
     marchSpeedKmh: KIND_DEFAULTS.infantry.marchSpeedKmh,
     spacingM: KIND_DEFAULTS.infantry.spacingM,
@@ -279,9 +278,12 @@ describe('the view endpoint', () => {
     expect(report!.atHours).toBe(0);
     // A report carries what a despatch would carry and no more. If any of these ever
     // appear, somebody has widened it toward a Unit and the distinction has collapsed.
-    for (const field of ['traits', 'equipment', 'morale', 'spacingM', 'column']) {
+    for (const field of ['traits', 'guns', 'morale', 'spacingM', 'column']) {
       expect(report, `a report carries ${field}`).not.toHaveProperty(field);
     }
+    // Its returns do travel: a commander's report says how many days of food and hours of
+    // fighting are left, as of the hour it was written. A captured one drops them.
+    expect(report).toHaveProperty('supplies');
   });
 
   it('never puts an unseen enemy anywhere in the payload', async () => {
@@ -711,6 +713,33 @@ describe('authorisation', () => {
     expect((await viewAs(f, f.ney)).json().standingOrders).toEqual({ 'red-1': orders });
     expect((await viewAs(f, f.kellermann)).json().standingOrders).toEqual({});
     expect((await viewAs(f, f.wellington)).body).not.toContain('maxHoursOnRoad');
+  });
+
+  it('lets a commander put their own formation on half rations, and no further', async () => {
+    const send = (command: Command) =>
+      f.app.inject({
+        method: 'POST',
+        url: `/api/campaigns/${f.id}/commands`,
+        headers: { 'x-campaign-token': f.ney },
+        payload: { command },
+      });
+    // Aimed at the subordinate's division: held to their own. Kellermann's is miles off,
+    // not attached, so the order does not reach it either — that goes by rider.
+    const res = await send({
+      kind: 'set_discipline',
+      unitId: 'red-2',
+      supply: 'food',
+      level: 'half',
+      cascade: false,
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    const units = (await viewAs(f, f.referee)).json().units as { id: string; disciplines: object }[];
+    const disciplines = Object.fromEntries(units.map((u) => [u.id, u.disciplines]));
+    expect(disciplines['red-1']).toEqual({ food: 'half' });
+    expect(disciplines['red-2']).toEqual({});
+
+    // Nobody orders their troops to starve, whatever the campaign's strictness.
+    expect((await send({ kind: 'set_discipline', unitId: 'red-1', supply: 'food', level: 'starving' })).statusCode).toBe(403);
   });
 
   it('keeps the sun the referee’s', async () => {

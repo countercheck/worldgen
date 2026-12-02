@@ -109,7 +109,7 @@ describe('the demo scenario', () => {
     for (const unit of out.state.units.values()) {
       expect(presentUnderArms(unit)).toBe(unit.paperStrength);
       expect(unit.morale).toBeGreaterThan(0);
-      expect(unit.provisions).toBeGreaterThan(0);
+      expect(unit.supplies.food).toBeGreaterThan(0);
     }
   });
 

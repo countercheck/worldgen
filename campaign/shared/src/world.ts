@@ -79,6 +79,12 @@ export interface WorldHex {
   /** Physical upstream area. The river-size measure; `riverFlow` is a drawing rank. */
   readonly catchmentKm2: number;
   readonly settlementName: string | null;
+  /**
+   * People living on the hex and working it, as against any town's. The generator sizes
+   * them as the share of the yield that stays on the farm, so they are also how much food
+   * the hex grows — see `hexstock.ts`.
+   */
+  readonly ruralPopulation: number;
   readonly tags: ReadonlySet<string>;
   readonly roadConnections: readonly Hex[];
 }
@@ -147,6 +153,8 @@ export interface WorldConfigSubset {
   readonly crossingReliefM: number;
   readonly meanPrecipMm: number;
   readonly model: string;
+  /** The share of a farm's yield that leaves it. The rest feeds the people who grew it. */
+  readonly marketableSurplusFraction: number;
 }
 
 export interface World {
@@ -275,6 +283,7 @@ export const WORLD_HEX_FIELDS = [
   'biome',
   'river_flow',
   'catchment_km2',
+  'rural_population',
   'tags',
   'road_connections',
 ] as const;
@@ -365,6 +374,7 @@ export function parseWorld(raw: unknown): World { // eslint-disable-line complex
       riverFlow: num(entry.river_flow ?? 0, `hexes[${i}].river_flow`),
       catchmentKm2: num(entry.catchment_km2 ?? 0, `hexes[${i}].catchment_km2`),
       settlementName: null,
+      ruralPopulation: num(entry.rural_population ?? 0, `hexes[${i}].rural_population`),
       tags: new Set(tags),
       roadConnections: roads,
     });
@@ -477,6 +487,10 @@ export function parseWorld(raw: unknown): World { // eslint-disable-line complex
       crossingReliefM: typeof cfg.crossing_relief_m === 'number' ? cfg.crossing_relief_m : 60,
       meanPrecipMm: typeof cfg.mean_precip_mm === 'number' ? cfg.mean_precip_mm : 800,
       model: typeof cfg.model === 'string' ? cfg.model : 'classic',
+      marketableSurplusFraction:
+        typeof cfg.marketable_surplus_fraction === 'number'
+          ? cfg.marketable_surplus_fraction
+          : 0.4,
     },
   };
 }

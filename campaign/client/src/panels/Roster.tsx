@@ -29,6 +29,7 @@ import {
   ECHELON_MARKS,
   isPatrol,
   maxMorale,
+  supplyStatuses,
   presentUnderArms,
   type CampaignConfig,
   type Commander,
@@ -50,6 +51,7 @@ import {
   type RosterLine,
 } from '../roster.js';
 import { SAMPLE_OOB_HREF, SAMPLE_OOB_NAME } from '../sample.js';
+import { supplyName, supplyText } from '../supply.js';
 import { AppointForm, FactionForm, RaiseForm } from './Orbat.jsx';
 
 /** The referee's order-of-battle controls. Absent for a commander, who raises nothing. */
@@ -597,7 +599,13 @@ function Details({
       {unit !== null && !patrol && (
         <>
           <dt>{copy.roster.supply}</dt>
-          <dd>{copy.roster.supplyLine(unit.provisions, unit.maxProvisions, unit.equipment, unit.maxEquipment)}</dd>
+          <dd>
+            {copy.roster.supplyLine(
+              supplyStatuses(cfg.supplyKinds, unit).map(
+                (s) => `${supplyName(s.kind.id).toLowerCase()} ${supplyText(s)}`,
+              ),
+            )}
+          </dd>
         </>
       )}
       <dt>{copy.roster.columnDoing}</dt>

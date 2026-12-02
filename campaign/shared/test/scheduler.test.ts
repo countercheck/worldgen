@@ -19,6 +19,7 @@ import { marchFatigueAt } from '../src/fatigue.js';
 import { columnHexes, columnLengthKm, occupied } from '../src/column.js';
 import { roadHoursWithin, unitSpeedKmh } from '../src/movement.js';
 import { advance, despatchNow } from '../src/scheduler.js';
+import { apply } from '../src/engine.js';
 import { EMPTY_STATE, reduce, type CampaignState } from '../src/state.js';
 import { contestants, contestedHex, type Task } from '../src/task.js';
 import { presentUnderArms, type Trait, type Unit, type UnitKind } from '../src/unit.js';
@@ -42,6 +43,7 @@ function flatWorld(size = 40): World {
         biome: 'grassland',
         riverFlow: 0,
         catchmentKm2: 0,
+        ruralPopulation: 0,
         settlementName: null,
         tags: new Set<string>(),
         roadConnections: [],
@@ -69,6 +71,7 @@ function flatWorld(size = 40): World {
       crossingReliefM: 60,
       meanPrecipMm: 800,
       model: 'organic',
+      marketableSurplusFraction: 0.4,
     },
   };
 }
@@ -102,10 +105,11 @@ function unit(
     fatigue: 0,
     experience: 0,
     morale: 30,
-    provisions: 40,
-    maxProvisions: 40,
-    equipment: 30,
-    maxEquipment: 30,
+    // A week's food and a full load of ammunition, as a division is raised with: an empty
+    // one would starve at the first midnight, and starving men do not rest.
+    supplies: { food: 7 * 4000, equipment: 20 * 4000 },
+    supplyCaps: {},
+    disciplines: {},
     guns: 0,
     marchSpeedKmh: 3,
     // Half a metre a soldier over four thousand is two kilometres of road: two hexes, which
@@ -1261,7 +1265,9 @@ describe('what a despatch says about its sender', () => {
           paperStrength: 1,
           fatigue: 0,
           formation: 'march',
-          provisions: 0,
+          supplies: {},
+          supplyCaps: {},
+          disciplines: {},
           corps: null,
         },
       },
@@ -1952,10 +1958,9 @@ describe('a patrol running into something', () => {
     ...unit(id, faction, at, {}, 'cavalry', ['scout']),
     paperStrength: 20,
     morale: 0,
-    provisions: 0,
-    maxProvisions: 0,
-    equipment: 0,
-    maxEquipment: 0,
+    supplies: {},
+    supplyCaps: {},
+    disciplines: {},
     parentUnitId: `${faction}-1`,
   });
 
@@ -2309,5 +2314,224 @@ describe('resting in camp', () => {
     const state = stateFrom({ units: [patrol] });
     const { payloads } = advance(state, world, cfg, clean, { hours: 49 });
     expect(kinds(payloads).filter((k) => k.startsWith('camp_'))).toEqual([]);
+  });
+});
+
+describe('ravaged country at midnight', () => {
+  const red = unit('red-1', 'red', { q: 5, r: 5 });
+  const ravaged = (): CampaignState => ({
+    ...stateFrom({ units: [red] }),
+    hexStock: new Map([
+      ['5,5', 0.5],
+      ['20,20', 0.5],
+    ]),
+  });
+  const recovered = (payloads: readonly EventPayload[]) =>
+    payloads.flatMap((p) => (p.kind === 'hexes_recovered' ? [p.hexes] : []));
+
+  it('recovers in a good month, except where an army is standing on it', () => {
+    const { payloads } = advance(ravaged(), world, cfg, clean, { hours: 20 });
+    expect(recovered(payloads)).toEqual([[{ hex: '20,20', state: 0.5 + 0.2 / 30 }]]);
+    // Written at midnight, after the armies have eaten, so a hex ravaged tonight is not
+    // handed back its harvest before anybody took it.
+    const order = kinds(payloads);
+    expect(order.indexOf('hexes_recovered')).toBeGreaterThan(order.indexOf('day_rolled'));
+    expect(order.indexOf('hexes_recovered')).toBeGreaterThan(order.lastIndexOf('day_supplied'));
+  });
+
+  it('does not recover anywhere in an occupation’s zone, where the men are quartered', () => {
+    const zone = (formation: 'rest' | 'occupation'): CampaignState => ({
+      ...stateFrom({ units: [unit('red-1', 'red', { q: 5, r: 5 }, { formation })] }),
+      hexStock: new Map([['7,5', 0.5]]),
+    });
+    expect(recovered(advance(zone('occupation'), world, cfg, clean, { hours: 20 }).payloads)).toEqual([]);
+    expect(recovered(advance(zone('rest'), world, cfg, clean, { hours: 20 }).payloads)).toEqual([
+      [{ hex: '7,5', state: 0.5 + 0.2 / 30 }],
+    ]);
+  });
+
+  it('recovers nothing in a lean month', () => {
+    const winter = { ...cfg, startDate: '1815-12-01' };
+    expect(recovered(advance(ravaged(), world, winter, clean, { hours: 20 }).payloads)).toEqual([]);
+  });
+
+  it('comes back whole and no further, and is then forgotten', () => {
+    const nearly: CampaignState = { ...ravaged(), hexStock: new Map([['20,20', 0.999]]) };
+    const { payloads } = advance(nearly, world, cfg, clean, { hours: 20 });
+    expect(recovered(payloads)).toEqual([[{ hex: '20,20', state: 1 }]]);
+    expect(fold(nearly, payloads).hexStock.size).toBe(0);
+  });
+
+  it('writes nothing when nothing is ravaged', () => {
+    const state = stateFrom({ units: [red] });
+    expect(kinds(advance(state, world, cfg, clean, { hours: 20 }).payloads)).not.toContain(
+      'hexes_recovered',
+    );
+  });
+});
+
+describe('eating at the camp hour', () => {
+  const fed = (payloads: readonly EventPayload[]) =>
+    payloads.flatMap((p) => (p.kind === 'day_supplied' ? [[p.unitId, p.day]] : []));
+
+  it('feeds a formation when it makes camp, and not again at midnight', () => {
+    const red = unit('red-1', 'red', { q: 5, r: 5 });
+    const state = stateFrom({ units: [red], tasks: [marchTo(red, { q: 8, r: 5 }, 6, { q: 6, r: 5 })] });
+    const { payloads } = advance(state, world, cfg, clean, { hours: 30 });
+    const order = kinds(payloads);
+    // Eats straight after making camp, on day 0, and is not fed again at midnight.
+    expect(order.indexOf('day_supplied')).toBe(order.indexOf('camp_made') + 1);
+    expect(fed(payloads)).toEqual([['red-1', 0]]);
+    expect(fold(state, payloads).units.get('red-1')!.fedDay).toBe(0);
+  });
+
+  it('feeds one that made no camp at midnight, for the day just ended', () => {
+    const red = unit('red-1', 'red', { q: 5, r: 5 });
+    const { payloads } = advance(stateFrom({ units: [red] }), world, cfg, clean, { hours: 20 });
+    expect(fed(payloads)).toEqual([['red-1', 0]]);
+    const k = kinds(payloads);
+    expect(k.indexOf('day_supplied')).toBeGreaterThan(k.indexOf('day_rolled'));
+  });
+
+  it('feeds a camp that lasts all day once, at the midnight that ends it', () => {
+    const red = unit('red-1', 'red', { q: 5, r: 5 }, { formation: 'rest', campSinceHours: 2, fedDay: 0 });
+    const { payloads } = advance(stateFrom({ units: [red], clockHours: 20 }), world, cfg, clean, {
+      hours: 30,
+    });
+    expect(fed(payloads)).toEqual([['red-1', 1]]);
+  });
+});
+
+describe('marching hungry', () => {
+  const run = (disciplines: Record<string, string>) => {
+    const red = unit('red-1', 'red', { q: 5, r: 5 }, { disciplines });
+    const state = stateFrom({ units: [red], tasks: [marchTo(red, { q: 15, r: 5 }, 6, { q: 6, r: 5 })] });
+    return advance(state, world, cfg, clean, { hours: 8 }).payloads.flatMap((p) =>
+      p.kind === 'fatigue_accrued' ? [p] : [],
+    );
+  };
+
+  it('charges half rations half a point an hour on the road, and full rations nothing', () => {
+    expect(run({}).every((p) => p.fromRations === undefined)).toBe(true);
+    const hungry = run({ food: 'half' });
+    const fed = run({});
+    const extra = hungry.reduce((a, p) => a + (p.fromRations ?? 0), 0);
+    const hours = hungry.reduce((a, p) => a + (p.fromRations ?? 0) / 0.5, 0);
+    expect(extra).toBeGreaterThan(0);
+    expect(hours).toBeLessThanOrEqual(8);
+    const total = (ps: typeof fed) => ps.reduce((a, p) => a + p.fatigue, 0);
+    expect(total(hungry) - total(fed)).toBeCloseTo(extra);
+  });
+});
+
+describe('starving', () => {
+  // The flat test world grows nothing, so what a division eats is what it carries.
+  const ney = commander('ney', 'red', 'red-1');
+  const hungry = (opts: Partial<Unit> = {}) =>
+    unit('red-1', 'red', { q: 5, r: 5 }, { supplies: { food: 0, equipment: 80000 }, ...opts });
+  const night = (state: CampaignState) => {
+    const { payloads } = advance(state, world, cfg, clean, { hours: 20 });
+    return { payloads, after: fold(state, payloads) };
+  };
+  const levelEvents = (payloads: readonly EventPayload[]) =>
+    payloads.flatMap((p) => (p.kind === 'discipline_forced' ? [p] : []));
+
+  it('puts a division with nothing to eat on starving, and remembers what it was on', () => {
+    const { payloads, after } = night(stateFrom({ units: [hungry({ disciplines: { food: 'half' } })] }));
+    expect(levelEvents(payloads)).toEqual([
+      { kind: 'discipline_forced', unitId: 'red-1', supply: 'food', level: 'starving', forced: true },
+    ]);
+    const red = after.units.get('red-1')!;
+    expect(red.disciplines.food).toBe('starving');
+    expect(red.forcedFrom).toEqual({ food: 'half' });
+    expect(red.morale).toBe(30 + cfg.supplyKinds.food!.disciplines.starving!.moralePerDay);
+  });
+
+  it('eats the last of its food and then starves, the night it cannot be fed in full', () => {
+    const { after } = night(stateFrom({ units: [hungry({ supplies: { food: 2000 } })] }));
+    expect(after.units.get('red-1')!.supplies.food).toBe(0);
+    expect(after.units.get('red-1')!.disciplines.food).toBe('starving');
+  });
+
+  it('goes back to the level it was on the first night it can be fed in full', () => {
+    const starving = hungry({
+      supplies: { food: 28000 },
+      disciplines: { food: 'starving' },
+      forcedFrom: { food: 'half' },
+    });
+    const { payloads, after } = night(stateFrom({ units: [starving] }));
+    expect(levelEvents(payloads)).toEqual([
+      { kind: 'discipline_forced', unitId: 'red-1', supply: 'food', level: 'half', forced: false },
+    ]);
+    const red = after.units.get('red-1')!;
+    expect(red.disciplines).toEqual({ food: 'half' });
+    expect(red.forcedFrom).toBeUndefined();
+    // And it ate that night, at half rations.
+    expect(red.supplies.food).toBe(28000 - 2000);
+  });
+
+  it('takes an order while starving as the level to go back to, not as food', () => {
+    const starving = hungry({ disciplines: { food: 'starving' }, forcedFrom: { food: null } });
+    const s = stateFrom({ units: [starving], commanders: [ney] });
+    const out = apply(
+      { kind: 'set_discipline', unitId: 'red-1', supply: 'food', level: 'generous' },
+      s,
+      world,
+      'strict',
+      { cfg },
+    );
+    const red = out.state.units.get('red-1')!;
+    expect(red.disciplines.food).toBe('starving');
+    expect(red.forcedFrom).toEqual({ food: 'generous' });
+  });
+
+  it('still marches', () => {
+    const red = hungry({ disciplines: { food: 'starving' }, forcedFrom: { food: null } });
+    const state = stateFrom({ units: [red], tasks: [marchTo(red, { q: 10, r: 5 }, 6, { q: 6, r: 5 })] });
+    const after = fold(state, advance(state, world, cfg, clean, { hours: 4 }).payloads);
+    expect(after.units.get('red-1')!.column[0]).not.toEqual({ q: 5, r: 5 });
+  });
+
+  describe('meeting the enemy', () => {
+    const contact = (red: Unit) => {
+      // The enemy marches into view: a contact already in sight is not a new one.
+      const blue = unit('blue-1', 'blue', { q: 12, r: 5 });
+      const state = stateFrom({
+        units: [red, blue],
+        commanders: [ney],
+        tasks: [marchTo(blue, { q: 7, r: 5 }, 6, { q: 11, r: 5 })],
+      });
+      const raised = advance(state, world, cfg, clean, { hours: 6 }).payloads.flatMap((p) =>
+        p.kind === 'decision_raised' && p.decision.unitId === 'red-1' ? [p.decision] : [],
+      );
+      return raised.find((d) => d.trigger === 'enemy_contact')!;
+    };
+    const starvingAt = (morale: number) =>
+      hungry({ morale, disciplines: { food: 'starving' }, forcedFrom: { food: null }, column: [{ q: 6, r: 5 }] });
+
+    it('tells the referee a starving division disengages, and is not broken yet', () => {
+      expect(contact(starvingAt(10)).context.supply).toEqual({
+        onContact: 'disengage_or_surrender_if_broken',
+        broken: false,
+        cannotFight: [],
+      });
+    });
+
+    it('tells the referee a broken starving division surrenders', () => {
+      expect(contact(starvingAt(0)).context.supply).toMatchObject({ broken: true });
+    });
+
+    it('tells the referee a division out of ammunition cannot fight', () => {
+      const dry = unit('red-1', 'red', { q: 6, r: 5 }, { supplies: { food: 28000, equipment: 0 } });
+      expect(contact(dry).context.supply).toEqual({
+        onContact: null,
+        broken: false,
+        cannotFight: ['equipment'],
+      });
+    });
+
+    it('says nothing about supply for a division that is fed and armed', () => {
+      expect(contact(unit('red-1', 'red', { q: 6, r: 5 })).context.supply).toBeUndefined();
+    });
   });
 });

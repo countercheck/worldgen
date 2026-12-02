@@ -41,10 +41,9 @@ function division(id: string, faction: string, at: Hex): Unit {
     fatigue: 0,
     experience: 0,
     morale: 30,
-    provisions: 40,
-    maxProvisions: 40,
-    equipment: 30,
-    maxEquipment: 30,
+    supplies: {},
+    supplyCaps: {},
+    disciplines: {},
     guns: 6,
     marchSpeedKmh: KIND_DEFAULTS.infantry.marchSpeedKmh,
     spacingM: KIND_DEFAULTS.infantry.spacingM,
@@ -398,6 +397,46 @@ describe('snapshot round trip', () => {
     );
   });
 
+  it('keeps what is left of ravaged country, and reads an older snapshot as untouched', () => {
+    const s = withCommander();
+    const state = { ...s.store.state('c1'), hexStock: new Map([['3,4', 0.25]]) };
+    expect(deserialise(serialise(state)).hexStock).toEqual(state.hexStock);
+
+    const doc = JSON.parse(serialise(state)) as Record<string, unknown>;
+    delete doc.hexStock;
+    expect(deserialise(JSON.stringify(doc)).hexStock.size).toBe(0);
+  });
+
+  it('keeps the stripped country each commander remembers', () => {
+    const s = withCommander();
+    const base = s.store.state('c1');
+    const k = base.knowledge.get('c-r1')!;
+    const state = {
+      ...base,
+      knowledge: new Map(base.knowledge).set('c-r1', { ...k, stockSeen: new Map([['3,4', 0.5]]) }),
+    };
+    expect(deserialise(serialise(state)).knowledge.get('c-r1')!.stockSeen).toEqual(
+      new Map([['3,4', 0.5]]),
+    );
+  });
+
+  it('keeps garrison postings, and reads an old snapshot’s garrison as posted infantry', () => {
+    const s = withCommander();
+    const state = { ...s.store.state('c1'), postings: new Map([['r1', '3,4']]) };
+    expect(deserialise(serialise(state)).postings).toEqual(state.postings);
+
+    const doc = JSON.parse(serialise(s.store.state('c1'))) as {
+      units: { id: string; kind: string; column: { q: number; r: number }[] }[];
+      postings?: unknown;
+    };
+    delete doc.postings;
+    doc.units[0]!.kind = 'garrison';
+    const round = deserialise(JSON.stringify(doc));
+    const u = doc.units[0]!;
+    expect(round.units.get(u.id)!.kind).toBe('infantry');
+    expect(round.postings.get(u.id)).toBe(`${u.column[0]!.q},${u.column[0]!.r}`);
+  });
+
   it('keeps a march and the waypoints it still has to make', () => {
     const s = withCommander();
     const far = land[land.length - 1]!;
@@ -430,6 +469,26 @@ describe('snapshot round trip', () => {
     const round = deserialise(JSON.stringify(doc));
     expect(round.tasks.get('r1')!.via).toEqual([]);
     expect(round.tasks.get('r1')!.viaIndex).toBe(0);
+  });
+
+  it('reads supply in a snapshot written before it had kinds', () => {
+    // Read the way the reducer reads an old `unit_added`, or a campaign would open with
+    // one week's food from a snapshot and another from a replay of the same log.
+    const s = withCommander();
+    const doc = JSON.parse(serialise(s.store.state('c1'))) as { units: Record<string, unknown>[] };
+    for (const u of doc.units) {
+      delete u.supplies;
+      delete u.supplyCaps;
+      delete u.disciplines;
+      Object.assign(u, { provisions: 20, maxProvisions: 40, equipment: 30, maxEquipment: 30 });
+    }
+
+    const r1 = deserialise(JSON.stringify(doc)).units.get('r1')!;
+    expect(r1.supplies).toEqual({
+      food: 0.5 * 7 * r1.paperStrength,
+      equipment: 20 * r1.paperStrength,
+    });
+    expect(r1.disciplines).toEqual({});
   });
 });
 

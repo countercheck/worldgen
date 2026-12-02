@@ -294,9 +294,9 @@ class Hex:
     land_use: LandUse | None = None
     cultivated: bool = False
     # People living on this hex and working it, as distinct from the population of any
-    # settlement. Four fifths of what the land yields feeds the people who grew it —
-    # `marketable_surplus_fraction` is the other fifth — so this is the same arithmetic
-    # markets are sized by, read the other way round.
+    # settlement. What the land yields less `marketable_surplus_fraction` feeds the people
+    # who grew it — three fifths at the default — so this is the same arithmetic markets
+    # are sized by, read the other way round.
     rural_population: float = 0.0
     # Which settlement works this hex, and what it costs that settlement to reach it.
     # Catchments are allocated by travel cost rather than drawn as discs, so a ridge

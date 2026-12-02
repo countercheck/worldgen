@@ -396,6 +396,33 @@ export const setStandingOrders = (
   orders: StandingOrders | null,
 ): Promise<CommandResult> => sendCommand(session, { kind: 'set_standing_orders', unitId, orders });
 
+/**
+ * Put a formation on a ration or ammunition level. A commander's always land on the
+ * formation they ride with and are always passed down; the server sees to both.
+ */
+export const setDiscipline = (
+  session: Session,
+  unitId: string,
+  supply: string,
+  level: string,
+  cascade = true,
+): Promise<CommandResult> =>
+  sendCommand(session, { kind: 'set_discipline', unitId, supply, level, cascade });
+
+/** Referee: this formation fought for this many hours. */
+export const recordCombat = (
+  session: Session,
+  unitId: string,
+  hours: number,
+): Promise<CommandResult> => sendCommand(session, { kind: 'record_combat', unitId, hours });
+
+/** Referee: post a division as the garrison of the town it stands in, or take it out. */
+export const postGarrison = (session: Session, unitId: string): Promise<CommandResult> =>
+  sendCommand(session, { kind: 'post_garrison', unitId });
+
+export const recallGarrison = (session: Session, unitId: string): Promise<CommandResult> =>
+  sendCommand(session, { kind: 'recall_garrison', unitId });
+
 /** Mark a decision dealt with. The note is the referee's own record of why. */
 export function resolveDecision(
   session: Session,

@@ -20,7 +20,7 @@
 import type { Commander } from './commander.js';
 import type { Despatch } from './despatch.js';
 import type { Grade } from './config.js';
-import type { Hex } from './hex.js';
+import type { Hex, HexKey } from './hex.js';
 import type { Strictness, Violation } from './ruling.js';
 import type { Contact } from './recon.js';
 import type { StandingOrders } from './standing.js';
@@ -117,6 +117,15 @@ export type EventPayload =
   | { readonly kind: 'unit_teleported'; readonly unitId: string; readonly column: readonly Hex[] }
   /** Referee: a patrol answers to another formation, and reports what it sees to its commander. */
   | { readonly kind: 'patrol_reassigned'; readonly unitId: string; readonly parentUnitId: string }
+  /**
+   * How stripped the country looked to a commander, for the hexes where that has changed
+   * since they last saw it. A state of 1 is country they saw whole.
+   */
+  | {
+      readonly kind: 'stock_seen';
+      readonly commanderId: string;
+      readonly hexes: readonly { readonly hex: HexKey; readonly state: number }[];
+    }
   /** Ground a commander's formations have surveyed, or a referee has simply given them. */
   | {
       readonly kind: 'hexes_surveyed';
@@ -332,6 +341,8 @@ export type EventPayload =
       /** Split out so the log says what it was for rather than only how much. */
       readonly fromMarching: number;
       readonly fromNight: number;
+      /** What short rations added to the march: hungry men fall out sooner. */
+      readonly fromRations?: number;
     }
   /**
    * A formation has finished making camp, and its days of rest are counted from here.
@@ -378,6 +389,74 @@ export type EventPayload =
   /** Midnight. Marked for the log and for provisions; the march cap does not read it. */
   | { readonly kind: 'day_rolled'; readonly toHours: number }
   /**
+   * A formation's day of food: what it ate, where it came from, and what its rations did
+   * to it. When it makes camp, or at midnight for one that made none that day.
+   *
+   * Every amount is the one the scheduler worked out, so replay subtracts rather than
+   * recomputes. `short` is need nothing could meet — men going hungry. `day` is the
+   * campaign day it ate for; absent on events logged before the camp hour was when.
+   */
+  | {
+      readonly kind: 'day_supplied';
+      readonly unitId: string;
+      readonly day?: number;
+      readonly used: Readonly<Record<string, number>>;
+      readonly foraged: Readonly<Record<string, number>>;
+      readonly short: Readonly<Record<string, number>>;
+      readonly moraleChange: number;
+      readonly fatigueChange: number;
+    }
+  /** Referee: this division is the garrison of the settlement on this hex. */
+  | { readonly kind: 'garrison_posted'; readonly unitId: string; readonly hex: HexKey }
+  /** It is not any more: recalled, or ordered to march. */
+  | { readonly kind: 'garrison_recalled'; readonly unitId: string }
+  /**
+   * These formations are now on this level of a kind of supply. Null: the kind's default.
+   *
+   * The formations are listed, not worked out on replay, because who an order reached
+   * depends on where everyone was standing when it was given.
+   */
+  | {
+      readonly kind: 'discipline_set';
+      readonly supply: string;
+      readonly level: string | null;
+      readonly unitIds: readonly string[];
+    }
+  /**
+   * Midnight: hunger has put a formation on a level (`forced`), or it has been fed in full
+   * and goes back to the one it was on (`level`, null for the kind's default).
+   */
+  | {
+      readonly kind: 'discipline_forced';
+      readonly unitId: string;
+      readonly supply: string;
+      readonly level: string | null;
+      readonly forced: boolean;
+    }
+  /** A fight, entered by the referee: what it used up and the fatigue it cost. */
+  | {
+      readonly kind: 'combat_fought';
+      readonly unitId: string;
+      readonly hours: number;
+      readonly used: Readonly<Record<string, number>>;
+      readonly fatigue: number;
+    }
+  /** Midnight: foragers took the growers' own food, and this is what each hex has left. */
+  | {
+      readonly kind: 'hex_stock_drawn';
+      readonly hexes: readonly { readonly hex: HexKey; readonly state: number }[];
+    }
+  /**
+   * Midnight: ravaged country the armies have left gets back some of its food.
+   *
+   * Each hex's new share is written down rather than worked out on replay, so a change to
+   * the recovery rate or the calendar cannot rewrite a campaign already played.
+   */
+  | {
+      readonly kind: 'hexes_recovered';
+      readonly hexes: readonly { readonly hex: HexKey; readonly state: number }[];
+    }
+  /**
    * A column has been off the road for `minRestHoursPerDay`, and the fatigue table reads
    * from its first hour again.
    */
@@ -418,10 +497,10 @@ export interface UnitStatChanges {
   readonly paperStrength?: number;
   readonly fatigue?: number;
   readonly morale?: number;
-  readonly provisions?: number;
-  readonly maxProvisions?: number;
-  readonly equipment?: number;
-  readonly maxEquipment?: number;
+  /** Pools by kind, absolute. Merged: kinds not named keep what they have. */
+  readonly supplies?: Readonly<Record<string, number>>;
+  /** What each soldier carries, by kind. Merged like `supplies`. */
+  readonly supplyCaps?: Readonly<Record<string, number>>;
   readonly guns?: number;
   readonly experience?: Experience;
   readonly marchSpeedKmh?: number;

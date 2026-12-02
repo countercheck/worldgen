@@ -22,6 +22,7 @@ import type { Contact } from './recon.js';
 import type { CampaignConfig } from './config.js';
 import type { Daylight, StandingOrders } from './standing.js';
 import type { Formation, Unit, UnitReport } from './unit.js';
+import { upgradeSupplied, upgradeSupplyChanges } from './supply.js';
 
 /**
  * One commander's picture of the war.
@@ -42,6 +43,12 @@ export interface CommanderKnowledge {
   readonly surveyed: ReadonlySet<HexKey>;
   /** Campaign hour each hex was last looked at. Drives how stale a memory reads. */
   readonly lastSurveyedHours: ReadonlyMap<HexKey, number>;
+  /**
+   * How stripped each hex looked when they last saw it, 0 to 1. Only hexes they last saw
+   * below whole; absent on knowledge logged before it was kept. Their own foraging stays on
+   * their map after they march on, and the enemy's later foraging there does not reach it.
+   */
+  readonly stockSeen?: ReadonlyMap<HexKey, number>;
   /**
    * Where they last heard each formation under them was, keyed by unit id.
    *
@@ -123,6 +130,21 @@ export interface CampaignState {
   readonly daylight: Daylight | null;
   /** When each formation's head may be on the road, keyed by unit id. Absent: no limits. */
   readonly standingOrders: ReadonlyMap<string, StandingOrders>;
+  /**
+   * What is left of the country's food, 0 to 1, for hexes foraged below whole.
+   *
+   * Sparse: a hex nobody has touched is absent, and absent is whole. What a hex yields when
+   * whole is the world's, not state — see `hexstock.ts`.
+   */
+  readonly hexStock: ReadonlyMap<HexKey, number>;
+  /**
+   * Divisions on a garrison posting, keyed by unit id, to the settlement's hex.
+   *
+   * A posting rather than a kind of unit: any division can be put into a town and taken out
+   * again. While the town can feed it, its food is not tracked — it has its own stores and
+   * an arrangement with the townspeople. See `midnight.ts`.
+   */
+  readonly postings: ReadonlyMap<string, HexKey>;
 }
 
 const EMPTY_WORLD: WorldRef = {
@@ -156,6 +178,8 @@ export const EMPTY_STATE: CampaignState = {
   battle: new Set(),
   daylight: null,
   standingOrders: new Map(),
+  hexStock: new Map(),
+  postings: new Map(),
 };
 
 const withUnit = (s: CampaignState, unit: Unit): CampaignState => ({
@@ -230,7 +254,8 @@ function forget(
  * holds is not news. Same rule as an order arriving out of turn, and for the same reason:
  * the date is the only thing an engine can compare, and it is enough.
  */
-function file(s: CampaignState, commanderId: string, report: UnitReport): CampaignState {
+function file(s: CampaignState, commanderId: string, logged: UnitReport): CampaignState {
+  const report = upgradeSupplied(logged);
   const k = knowledgeFor(s, commanderId);
   const held = k.reports.get(report.unitId);
   if (held !== undefined && held.atHours >= report.atHours) return s;
@@ -301,15 +326,36 @@ export function reduce(state: CampaignState, event: LoggedEvent): CampaignState 
       return withCommander(s, { ...commander, name: p.name });
     }
 
-    case 'unit_added':
-      return withUnit(s, p.unit);
+    // Units, patrols, reports and edits written before supply had kinds carry
+    // `provisions` and `equipment`; `upgradeSupplied` reads those the same way every time.
+    case 'unit_added': {
+      // `garrison` was a kind of unit before it was a posting. An old log's garrison is an
+      // infantry division posted to the town it was raised in.
+      const wasGarrison = (p.unit.kind as string) === 'garrison';
+      const unit = upgradeSupplied(wasGarrison ? { ...p.unit, kind: 'infantry' as const } : p.unit);
+      const added = withUnit(s, unit);
+      return wasGarrison && unit.column[0] !== undefined
+        ? { ...added, postings: new Map(s.postings).set(unit.id, key(unit.column[0])) }
+        : added;
+    }
 
     case 'unit_removed': {
       const units = new Map(s.units);
       units.delete(p.unitId);
       const standingOrders = new Map(s.standingOrders);
       standingOrders.delete(p.unitId);
-      return { ...s, units, standingOrders };
+      const postings = new Map(s.postings);
+      postings.delete(p.unitId);
+      return { ...s, units, standingOrders, postings };
+    }
+
+    case 'garrison_posted':
+      return { ...s, postings: new Map(s.postings).set(p.unitId, p.hex) };
+
+    case 'garrison_recalled': {
+      const postings = new Map(s.postings);
+      postings.delete(p.unitId);
+      return { ...s, postings };
     }
 
     case 'clock_advanced':
@@ -343,6 +389,17 @@ export function reduce(state: CampaignState, event: LoggedEvent): CampaignState 
 
     case 'hexes_forgotten':
       return forget(s, p.commanderId, p.coords);
+
+    case 'stock_seen': {
+      const k = knowledgeFor(s, p.commanderId);
+      const stockSeen = new Map(k.stockSeen);
+      // Seen whole is the same as nothing to remember.
+      for (const r of p.hexes) {
+        if (r.state >= 1) stockSeen.delete(r.hex);
+        else stockSeen.set(r.hex, Math.max(0, r.state));
+      }
+      return withKnowledge(s, { ...k, commanderId: p.commanderId, stockSeen });
+    }
 
     case 'report_filed':
       return file(s, p.commanderId, p.report);
@@ -379,9 +436,15 @@ export function reduce(state: CampaignState, event: LoggedEvent): CampaignState 
       // rather than "set to undefined" — the difference matters for `corps`, which is
       // legitimately null.
       const changes = Object.fromEntries(
-        Object.entries(p.changes).filter(([, v]) => v !== undefined),
-      );
-      return withUnit(s, { ...unit, ...changes });
+        Object.entries(upgradeSupplyChanges(p.changes, unit)).filter(([, v]) => v !== undefined),
+      ) as typeof p.changes;
+      // Supplies are by kind, and an edit to one kind leaves the others where they were.
+      return withUnit(s, {
+        ...unit,
+        ...changes,
+        supplies: { ...unit.supplies, ...changes.supplies },
+        supplyCaps: { ...unit.supplyCaps, ...changes.supplyCaps },
+      });
     }
 
     case 'despatch_sent':
@@ -458,7 +521,7 @@ export function reduce(state: CampaignState, event: LoggedEvent): CampaignState 
               ...parent,
               paperStrength: Math.max(0, parent.paperStrength - p.costPaperStrength),
             });
-      return withUnit(withParent, p.patrol);
+      return withUnit(withParent, upgradeSupplied(p.patrol));
     }
 
     case 'formation_change_began': {
@@ -584,6 +647,88 @@ export function reduce(state: CampaignState, event: LoggedEvent): CampaignState 
       // Midnight no longer hands a column its day back: the cap reads the last twenty-four
       // hours, and fatigue starts again at a rest, whenever that falls.
       return { ...s, clockHours: Math.max(s.clockHours, p.toHours) };
+
+    case 'discipline_set': {
+      // One copy of the roster for the whole cascade, not one per formation it reached.
+      const units = new Map(s.units);
+      for (const id of p.unitIds) {
+        const unit = units.get(id);
+        if (unit === undefined) continue;
+        // Starving men are not put on half rations by an order: they will be, once fed.
+        if (unit.forcedFrom !== undefined && Object.hasOwn(unit.forcedFrom, p.supply)) {
+          units.set(id, { ...unit, forcedFrom: { ...unit.forcedFrom, [p.supply]: p.level } });
+          continue;
+        }
+        const disciplines = { ...unit.disciplines };
+        if (p.level === null) delete disciplines[p.supply];
+        else disciplines[p.supply] = p.level;
+        units.set(id, { ...unit, disciplines });
+      }
+      return { ...s, units };
+    }
+
+    case 'discipline_forced': {
+      const unit = s.units.get(p.unitId);
+      if (unit === undefined) return s;
+      const disciplines = { ...unit.disciplines };
+      const forcedFrom = { ...(unit.forcedFrom ?? {}) };
+      if (p.forced) {
+        forcedFrom[p.supply] = unit.disciplines[p.supply] ?? null;
+        if (p.level === null) delete disciplines[p.supply];
+        else disciplines[p.supply] = p.level;
+      } else {
+        delete forcedFrom[p.supply];
+        if (p.level === null) delete disciplines[p.supply];
+        else disciplines[p.supply] = p.level;
+      }
+      const { forcedFrom: _old, ...rest } = unit;
+      return withUnit(s, {
+        ...rest,
+        disciplines,
+        ...(Object.keys(forcedFrom).length > 0 ? { forcedFrom } : {}),
+      });
+    }
+
+    case 'combat_fought': {
+      const unit = s.units.get(p.unitId);
+      if (unit === undefined) return s;
+      const supplies = { ...unit.supplies };
+      for (const [k, used] of Object.entries(p.used)) {
+        supplies[k] = Math.max(0, (supplies[k] ?? 0) - used);
+      }
+      return withUnit(s, {
+        ...unit,
+        supplies,
+        fatigue: Math.min(100, Math.max(0, unit.fatigue + p.fatigue)),
+      });
+    }
+
+    case 'day_supplied': {
+      const unit = s.units.get(p.unitId);
+      if (unit === undefined) return s;
+      const supplies = { ...unit.supplies };
+      for (const [k, used] of Object.entries(p.used)) {
+        supplies[k] = Math.max(0, (supplies[k] ?? 0) - used);
+      }
+      return withUnit(s, {
+        ...unit,
+        supplies,
+        morale: Math.max(0, unit.morale + p.moraleChange),
+        fatigue: Math.min(100, Math.max(0, unit.fatigue + p.fatigueChange)),
+        ...(p.day === undefined ? {} : { fedDay: p.day }),
+      });
+    }
+
+    case 'hex_stock_drawn':
+    case 'hexes_recovered': {
+      const hexStock = new Map(s.hexStock);
+      for (const r of p.hexes) {
+        // Whole again is the same as never touched, so it leaves the map.
+        if (r.state >= 1) hexStock.delete(r.hex);
+        else hexStock.set(r.hex, Math.max(0, r.state));
+      }
+      return { ...s, hexStock };
+    }
 
     case 'unit_rested': {
       const unit = s.units.get(p.unitId);

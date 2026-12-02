@@ -13,6 +13,7 @@
  */
 
 import {
+  fullSupplies,
   MAX_MORALE,
   type CampaignConfig,
   type Commander,
@@ -38,6 +39,8 @@ export interface UnitDraft {
   readonly echelon: Echelon | null;
   /** Null for the arm's usual battery: 24 for an artillery reserve, 6 for anything else. */
   readonly guns: number | null;
+  /** What a soldier carries, by kind of supply, where not the kind's usual load. */
+  readonly carries: Readonly<Record<string, number>>;
   readonly at: Hex | null;
   /**
    * Who commands it, by name, and who they answer to.
@@ -64,6 +67,7 @@ export const emptyDraft = (faction: string): UnitDraft => ({
   corps: null,
   echelon: null,
   guns: null,
+  carries: {},
   at: null,
   commanderName: '',
   superiorId: '',
@@ -154,10 +158,9 @@ export function unitFrom(draft: UnitDraft, cfg: CampaignConfig, at: Hex): Unit {
     fatigue: 0,
     experience: draft.experience,
     morale,
-    provisions: 40,
-    maxProvisions: 40,
-    equipment: 30,
-    maxEquipment: 30,
+    supplies: fullSupplies(cfg.supplyKinds, draft.paperStrength, draft.carries),
+    supplyCaps: draft.carries,
+    disciplines: {},
     guns: draft.guns ?? (draft.kind === 'artillery_reserve' ? 24 : 6),
     marchSpeedKmh: defaults.marchSpeedKmh,
     spacingM: defaults.spacingM,

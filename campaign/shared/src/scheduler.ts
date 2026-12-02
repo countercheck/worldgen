@@ -50,6 +50,10 @@ import {
 } from './despatch.js';
 import { REFEREE, type EventPayload, type LoggedEvent } from './events.js';
 import { key, type Hex, type HexKey } from './hex.js';
+import { recoveries } from './hexstock.js';
+import { dayOf, midnight, type Midnight } from './midnight.js';
+import { measureOf } from './supply.js';
+import { contactSupply, rationMarchFatigue } from './discipline.js';
 import { fileSightings } from './knowledge.js';
 import {
   hasRested,
@@ -60,7 +64,7 @@ import {
   unitSpeedKmh,
 } from './movement.js';
 import { campBreak, campDay, marchFatigueBetween, nightFatigue } from './fatigue.js';
-import { detectionDice, reconZone, spottedBy, type Sighting } from './recon.js';
+import { detectionDice, exposedHexes, reconZone, spottedBy, type Sighting } from './recon.js';
 import { ones, type Rng } from './rng.js';
 import { configAt, reduce, type CampaignState } from './state.js';
 import { standingHoursLeft } from './standing.js';
@@ -321,7 +325,7 @@ function simulate(state: CampaignState, world: World, base: CampaignConfig, rng:
   const interception = (d: Despatch, at: Hex, atHours: number): boolean => {
     const k = key(at);
     const enemies = [...s.units.values()]
-      .filter((u) => u.faction !== d.faction && occupied(u, 'road', cfg.footprint).some((c) => key(c) === k))
+      .filter((u) => u.faction !== d.faction && exposedHexes(world, cfg, u).some((c) => key(c) === k))
       .sort((a, b) => (a.id < b.id ? -1 : 1));
     if (enemies.length === 0) return false;
 
@@ -510,13 +514,27 @@ function simulate(state: CampaignState, world: World, base: CampaignConfig, rng:
    * them their own consequences — a die that destroys or recoils them — rather than a
    * share of the column's exhaustion.
    */
-  const charge = (unitId: string, atHours: number, fromMarching: number, fromNight: number): void => {
+  const charge = (
+    unitId: string,
+    atHours: number,
+    fromMarching: number,
+    fromNight: number,
+    fromRations = 0,
+  ): void => {
     const unit = s.units.get(unitId);
     if (unit !== undefined && isPatrol(unit)) return;
-    const total = fromMarching + fromNight;
+    const total = fromMarching + fromNight + fromRations;
     if (total <= 0) return;
     clockTo(atHours);
-    emit({ kind: 'fatigue_accrued', unitId, atHours, fatigue: total, fromMarching, fromNight });
+    emit({
+      kind: 'fatigue_accrued',
+      unitId,
+      atHours,
+      fatigue: total,
+      fromMarching,
+      fromNight,
+      ...(fromRations > 0 ? { fromRations } : {}),
+    });
   };
 
   /**
@@ -567,6 +585,21 @@ function simulate(state: CampaignState, world: World, base: CampaignConfig, rng:
     }
   };
 
+  /** Write down a day of food, and raise what it leaves running low. */
+  const feed = (day: Midnight, atHours: number): void => {
+    for (const d of day.supplied) emit({ kind: 'day_supplied', ...d });
+    if (day.drawn.length > 0) emit({ kind: 'hex_stock_drawn', hexes: day.drawn });
+    for (const l of day.levels) emit({ kind: 'discipline_forced', ...l });
+    for (const l of day.low) {
+      const kind = cfg.supplyKinds[l.kind];
+      raise('supply_low', commanderOf(s, l.unitId)?.id ?? null, l.unitId, atHours, {
+        kind: l.kind,
+        remaining: l.remaining,
+        measure: kind === undefined ? null : measureOf(kind),
+      });
+    }
+  };
+
   /**
    * Count days in camp and what each gives back, and strike the camp's losses off the rolls
    * when it is broken.
@@ -591,6 +624,8 @@ function simulate(state: CampaignState, world: World, base: CampaignConfig, rng:
         if (inCamp) {
           clockTo(atHours);
           emit({ kind: 'camp_made', unitId: unit.id, atHours });
+          // Its day's food, foraged from round the camp — unless it has eaten today already.
+          feed(midnight(world, cfg, s, { day: dayOf(atHours), only: new Set([unit.id]) }), atHours);
         }
         continue;
       }
@@ -1014,6 +1049,7 @@ function simulate(state: CampaignState, world: World, base: CampaignConfig, rng:
           atHours,
           marchFatigueBetween(cfg, unit, unit.hoursMarchedToday, unit.hoursMarchedToday + budget),
           nightFatigue(cfg, atHours, atHours + budget),
+          rationMarchFatigue(cfg.supplyKinds, unit, budget),
         );
         closedUp.delete(unit.id);
         moved = true;
@@ -1048,6 +1084,7 @@ function simulate(state: CampaignState, world: World, base: CampaignConfig, rng:
         atHours,
         marchFatigueBetween(cfg, unit, before, before + spent),
         nightFatigue(cfg, atHours, atHours + spent),
+        rationMarchFatigue(cfg.supplyKinds, unit, spent),
       );
 
       budget -= spent;
@@ -1152,8 +1189,12 @@ function simulate(state: CampaignState, world: World, base: CampaignConfig, rng:
       const commanderId = commanderRiding(unit.id);
       if (commanderId === null) continue;
 
+      // A starving or empty-handed division cannot simply be ordered to attack: the rule
+      // goes to the referee with the contact.
+      const supply = contactSupply(cfg.supplyKinds, unit);
       raise('enemy_contact', commanderId, unit.id, tickEnd, {
         contacts: fresh.map((c) => ({ coord: c.coord, intelLevel: c.intelLevel })),
+        ...(supply === null ? {} : { supply }),
       });
 
       // Filed for the commander who saw it, here rather than only in the store's pass after the
@@ -1187,11 +1228,15 @@ function simulate(state: CampaignState, world: World, base: CampaignConfig, rng:
       const hourEnd = hourStart + HOURS_PER_STEP;
       const before = payloads.length;
 
-      // Midnight, for the log, and for provisions when they are built. It gives no
+      // Midnight, for the log and for the food of anyone who made no camp. It gives no
       // column its march back: the cap is read over the last twenty-four hours, so a
       // column that marched through the night is still on its first day.
       if (hourStart > 0 && hourStart % HOURS_PER_DAY === 0) {
         emit({ kind: 'day_rolled', toHours: hourStart });
+        // Everyone who made no camp in the day just ended eats for it here, where they stand.
+        feed(midnight(world, cfg, s, { day: dayOf(hourStart) - 1 }), hourStart);
+        const recovered = recoveries(world, cfg, s, hourStart);
+        if (recovered.length > 0) emit({ kind: 'hexes_recovered', hexes: recovered });
       }
 
       // A column off the road long enough to count as rested reads the fatigue table from

@@ -20,7 +20,7 @@ import { occupied } from './column.js';
 import { formationsUnder } from './commander.js';
 import type { CampaignConfig, Grade } from './config.js';
 import { engageable } from './crossing.js';
-import { distance, key, neighbors, type Hex, type HexKey } from './hex.js';
+import { distance, key, neighbors, unkey, type Hex, type HexKey } from './hex.js';
 import type { CampaignState } from './state.js';
 import { echelonOf, hasTrait, isDivision, type Echelon, type Unit } from './unit.js';
 import { hexAt, type World } from './world.js';
@@ -42,12 +42,48 @@ export function reconZone(
   unit: Unit,
   grade: Grade = 'road',
 ): Set<HexKey> {
-  const radius = reconRadius(cfg, unit);
+  // Quartered across its whole zone, an occupying division sees to the zone's edge; a
+  // scouting one a hex beyond it, as it would beyond a column.
+  const radius =
+    unit.formation === 'occupation'
+      ? occupationRadius(cfg) + reconRadius(cfg, unit) - cfg.reconRadius
+      : reconRadius(cfg, unit);
   const seen = new Set<HexKey>();
   for (const c of occupied(unit, grade, cfg.footprint)) {
     for (const k of lookOut(world, c, radius)) seen.add(k);
   }
   return seen;
+}
+
+/**
+ * How far an occupying formation is spread, in hexes from the ground it gathered on.
+ *
+ * The same reach its foraging parties have: they are the same men, quartered in the same
+ * villages. One number, so the zone a division forages, sees and is found in cannot drift
+ * apart.
+ */
+export const occupationRadius = (cfg: Pick<CampaignConfig, 'forageReach'>): number =>
+  Math.max(0, cfg.forageReach.occupation ?? 0);
+
+/**
+ * Every hex a formation can be found in: where its men are.
+ *
+ * A column, camp or battle line is its footprint. An occupying division is quartered in
+ * every village of its zone, so an enemy entering any hex of the zone has found it — and
+ * a rider crossing it is riding through its billets. Despatches between friends still read
+ * the footprint: paper goes to and from headquarters, where the staff is.
+ */
+export function exposedHexes(world: World, cfg: CampaignConfig, unit: Unit): Hex[] {
+  const body = occupied(unit, 'road', cfg.footprint);
+  if (unit.formation !== 'occupation') return body;
+  const out = new Map<HexKey, Hex>();
+  for (const c of body) out.set(key(c), c);
+  for (const c of body) {
+    for (const k of lookOut(world, c, occupationRadius(cfg))) {
+      if (!out.has(k)) out.set(k, unkey(k));
+    }
+  }
+  return [...out.values()];
 }
 
 /**
@@ -57,7 +93,7 @@ export function reconZone(
  * cross is allowed only from the column itself — it can see the far bank — and goes no
  * further, because nobody can get across to look.
  */
-function lookOut(world: World, from: Hex, radius: number): HexKey[] {
+export function lookOut(world: World, from: Hex, radius: number): HexKey[] {
   const out: HexKey[] = [key(from)];
   const reached = new Map<HexKey, number>([[key(from), 0]]);
   let frontier: Hex[] = [from];
@@ -269,7 +305,7 @@ export function spottedBy(
 
   for (const unit of state.units.values()) {
     if (unit.faction === observer.faction) continue;
-    const seenHex = occupied(unit, 'road', cfg.footprint).find((c) => zone.has(key(c)));
+    const seenHex = exposedHexes(world, cfg, unit).find((c) => zone.has(key(c)));
     if (seenHex === undefined) continue;
 
     found.set(unit.id, {

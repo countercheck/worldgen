@@ -42,7 +42,8 @@ import {
   isBroken,
   isDivision,
   isPatrol,
-  isStarving,
+  emptySupplies,
+  reportOf,
   KIND_DEFAULTS,
   PATROL_PAPER_STRENGTH,
   presentUnderArms,
@@ -101,10 +102,9 @@ function division(id: string, faction: string, at: Hex = LAND, paperStrength = 5
     fatigue: 0,
     experience: 0,
     morale: 30,
-    provisions: 40,
-    maxProvisions: 40,
-    equipment: 30,
-    maxEquipment: 30,
+    supplies: {},
+    supplyCaps: {},
+    disciplines: {},
     guns: 6,
     marchSpeedKmh: KIND_DEFAULTS.infantry.marchSpeedKmh,
     spacingM: KIND_DEFAULTS.infantry.spacingM,
@@ -896,10 +896,8 @@ describe('referee overrides', () => {
       paperStrength: 3100,
       fatigue: 40,
       morale: 7,
-      provisions: 3,
-      maxProvisions: 50,
-      equipment: 2,
-      maxEquipment: 35,
+      supplies: { food: 9_000, equipment: 25_000 },
+      supplyCaps: { food: 10 },
       guns: 12,
       experience: 2,
       marchSpeedKmh: 4.5,
@@ -1566,8 +1564,7 @@ describe('patrols', () => {
     const patrol = patrolsOf(out.state, 'red-2')[0]!;
 
     expect(patrol.morale).toBe(0);
-    expect(patrol.provisions).toBe(0);
-    expect(patrol.equipment).toBe(0);
+    expect(patrol.supplies).toEqual({});
     expect(patrol.fatigue).toBe(0);
   });
 
@@ -1584,7 +1581,7 @@ describe('patrols', () => {
     const patrol = patrolsOf(out.state, 'red-2')[0]!;
 
     expect(isBroken(patrol)).toBe(false);
-    expect(isStarving(patrol)).toBe(false);
+    expect(emptySupplies(patrol, DEFAULT_CONFIG.supplyKinds)).toEqual([]);
     // And all twenty are present, because there is no fatigue to take any of them off.
     expect(presentUnderArms(patrol)).toBe(PATROL_PAPER_STRENGTH);
   });
@@ -1727,7 +1724,7 @@ describe('a patrol and the troops it came from', () => {
       {
         kind: 'set_unit_stats',
         unitId: 'red-2',
-        changes: { morale: 0, provisions: 0, fatigue: 90 },
+        changes: { morale: 0, supplies: { food: 0 }, fatigue: 90 },
       },
       detached(),
       world,
@@ -1738,13 +1735,13 @@ describe('a patrol and the troops it came from', () => {
     const patrol = state.units.get('vedette')!;
 
     expect(isBroken(parent)).toBe(true);
-    expect(isStarving(parent)).toBe(true);
+    expect(emptySupplies(parent, DEFAULT_CONFIG.supplyKinds)).toContain('food');
     expect(isBroken(patrol)).toBe(false);
-    expect(isStarving(patrol)).toBe(false);
+    expect(emptySupplies(patrol, DEFAULT_CONFIG.supplyKinds)).toEqual([]);
     expect(presentUnderArms(patrol)).toBe(PATROL_PAPER_STRENGTH);
 
     // And the condition a reader wants is the parent's, live — not a copy taken when the
-    // patrol rode out, which would still be reading full morale and forty provisions.
+    // patrol rode out, which would still be reading full morale and a week's food.
     expect(parentOf(state, patrol)!.morale).toBe(0);
     expect(parentOf(state, patrol)!.fatigue).toBe(90);
   });
@@ -1933,5 +1930,132 @@ describe('renaming an officer', () => {
       'strict',
     );
     expect(again.state.commanders.get('ney')).toEqual(out.state.commanders.get('ney'));
+  });
+});
+
+/**
+ * Supply by kind, and logs written before it had kinds.
+ *
+ * The log is append-only, so a unit added last month still says `provisions: 40` of a
+ * maximum of forty. These pin how that is read: as a fraction of the maximum, laid onto
+ * the new cap at the formation's strength, so an old campaign opens with the days of food
+ * it always had.
+ */
+describe('supply in the log', () => {
+  const logged = (payload: LoggedEvent['payload'], seq = 1000): LoggedEvent => ({
+    seq,
+    clockHours: 0,
+    actor: REFEREE,
+    payload,
+    forced: false,
+    strictness: 'strict',
+    bypassed: [],
+  });
+
+  /** A division as an older build wrote it. */
+  const legacyDivision = (id: string, fields: Record<string, number>, paperStrength = 4000) => {
+    const { supplies: _s, supplyCaps: _c, disciplines: _d, ...rest } = division(
+      id,
+      'red',
+      LAND,
+      paperStrength,
+    );
+    return { ...rest, ...fields } as unknown as Unit;
+  };
+
+  it('reads an old unit as a fraction of its maximum, laid onto the new cap', () => {
+    const unit = legacyDivision('old-1', {
+      provisions: 20,
+      maxProvisions: 40,
+      equipment: 30,
+      maxEquipment: 30,
+    });
+    const s = reduce(setUp(), logged({ kind: 'unit_added', unit }));
+    const read = s.units.get('old-1')!;
+
+    // Half of forty is half a week's food for four thousand men; full equipment is twenty
+    // hours of fighting each.
+    expect(read.supplies).toEqual({ food: 0.5 * 7 * 4000, equipment: 20 * 4000 });
+    expect(read.supplyCaps).toEqual({});
+    expect(read.disciplines).toEqual({});
+    expect('provisions' in read).toBe(false);
+    expect('maxEquipment' in read).toBe(false);
+  });
+
+  it('reads a bigger old maximum as a longer baggage train', () => {
+    const unit = legacyDivision('old-2', {
+      provisions: 80,
+      maxProvisions: 80,
+      equipment: 30,
+      maxEquipment: 30,
+    });
+    const read = reduce(setUp(), logged({ kind: 'unit_added', unit })).units.get('old-2')!;
+    expect(read.supplyCaps).toEqual({ food: 14 });
+    expect(read.supplies.food).toBe(14 * 4000);
+  });
+
+  it('reads an old edit against the formation as it stands', () => {
+    const unit = legacyDivision('old-3', {
+      provisions: 40,
+      maxProvisions: 40,
+      equipment: 30,
+      maxEquipment: 30,
+    });
+    let s = reduce(setUp(), logged({ kind: 'unit_added', unit }));
+    s = reduce(
+      s,
+      logged(
+        { kind: 'unit_stat_set', unitId: 'old-3', changes: { provisions: 10 } as never },
+        1001,
+      ),
+    );
+    const read = s.units.get('old-3')!;
+    expect(read.supplies.food).toBe((10 / 40) * 7 * 4000);
+    // Equipment was not named, so it stays where it was.
+    expect(read.supplies.equipment).toBe(20 * 4000);
+  });
+
+  it('reads an old report the same way', () => {
+    const report = {
+      ...reportOf(division('red-1', 'red', LAND, 4000), 0),
+      supplies: undefined,
+      supplyCaps: undefined,
+      disciplines: undefined,
+      provisions: 40,
+    };
+    const s = reduce(
+      setUp(),
+      logged({ kind: 'report_filed', commanderId: 'ney', report: report as never }),
+    );
+    const held = s.knowledge.get('ney')!.reports.get('red-1')!;
+    expect(held.supplies).toEqual({ food: 7 * 4000 });
+    expect('provisions' in held).toBe(false);
+  });
+
+  it('merges an edit to one kind without touching the others', () => {
+    let s = applyOrThrow(
+      { kind: 'set_unit_stats', unitId: 'red-1', changes: { supplies: { equipment: 100 } } },
+      setUp(),
+      world,
+      'strict',
+    ).state;
+    s = applyOrThrow(
+      { kind: 'set_unit_stats', unitId: 'red-1', changes: { supplies: { food: 50 } } },
+      s,
+      world,
+      'strict',
+    ).state;
+    expect(s.units.get('red-1')!.supplies).toEqual({ equipment: 100, food: 50 });
+  });
+
+  it('refuses a kind of supply the campaign does not use', () => {
+    const out = apply(
+      { kind: 'set_unit_stats', unitId: 'red-1', changes: { supplies: { mana: 3 } } },
+      setUp(),
+      world,
+      'lenient',
+    );
+    expect(out.ok).toBe(false);
+    expect(out.violations.map((v) => v.message).join()).toMatch(/mana is not a kind of supply/);
   });
 });

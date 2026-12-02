@@ -43,6 +43,8 @@ import {
   type Unit,
   type UnitReport,
   commanderRole,
+  normaliseDespatch,
+  upgradeSupplied,
   REFEREE_ROLE,
   type Role,
   type Strictness,
@@ -558,6 +560,7 @@ export function serialise(state: CampaignState): string {
       commanderId: k.commanderId,
       surveyed: [...k.surveyed],
       lastSurveyedHours: [...k.lastSurveyedHours],
+      stockSeen: [...(k.stockSeen ?? [])],
       reports: [...k.reports.values()],
       contacts: [...k.contacts.values()],
       nextContactNo: k.nextContactNo,
@@ -568,6 +571,8 @@ export function serialise(state: CampaignState): string {
     battle: [...state.battle],
     daylight: state.daylight,
     standingOrders: [...state.standingOrders],
+    hexStock: [...state.hexStock],
+    postings: [...state.postings],
   });
 }
 
@@ -588,6 +593,8 @@ export function deserialise(json: string): CampaignState {
       commanderId: string;
       surveyed: string[];
       lastSurveyedHours: [string, number][];
+      // Postdates the first snapshots.
+      stockSeen?: [string, number][];
       reports?: UnitReport[];
       contacts?: Contact[];
       nextContactNo?: number;
@@ -606,6 +613,8 @@ export function deserialise(json: string): CampaignState {
     // sun, and nobody having limited a march day.
     daylight?: Daylight | null;
     standingOrders?: [string, StandingOrders][];
+    hexStock?: [string, number][];
+    postings?: [string, string][];
   };
 
   return {
@@ -621,7 +630,15 @@ export function deserialise(json: string): CampaignState {
     units: new Map(
       d.units.map((u) => [
         u.id,
-        { ...u, formationChange: u.formationChange ?? null, parentUnitId: u.parentUnitId ?? null },
+        // Supply by kind postdates the first snapshots too, and is read exactly as the
+        // reducer reads an old `unit_added`, so a snapshot and a replay agree.
+        upgradeSupplied({
+          ...u,
+          // Garrison was a kind before it was a posting; see `postings` below.
+          kind: (u.kind as string) === 'garrison' ? 'infantry' : u.kind,
+          formationChange: u.formationChange ?? null,
+          parentUnitId: u.parentUnitId ?? null,
+        }),
       ]),
     ),
     knowledge: new Map(
@@ -631,7 +648,8 @@ export function deserialise(json: string): CampaignState {
           commanderId: k.commanderId,
           surveyed: new Set(k.surveyed),
           lastSurveyedHours: new Map(k.lastSurveyedHours),
-          reports: new Map((k.reports ?? []).map((r) => [r.unitId, r])),
+          stockSeen: new Map(k.stockSeen ?? []),
+          reports: new Map((k.reports ?? []).map((r) => [r.unitId, upgradeSupplied(r)])),
           contacts: new Map((k.contacts ?? []).map((c) => [c.id, c])),
           nextContactNo: k.nextContactNo ?? 1,
         },
@@ -639,7 +657,7 @@ export function deserialise(json: string): CampaignState {
     ),
     // Tolerated as absent for the same reason as `commanders`: a snapshot written before
     // riders existed still folds, and the events after it rebuild what it lacks.
-    despatches: new Map((d.despatches ?? []).map((x) => [x.id, x])),
+    despatches: new Map((d.despatches ?? []).map((x) => [x.id, normaliseDespatch(x)])),
     // `via`/`viaIndex` likewise: a snapshot written before waypoints existed has neither,
     // and a march with no waypoints behind it is exactly what such a task was.
     tasks: new Map(
@@ -651,6 +669,14 @@ export function deserialise(json: string): CampaignState {
     battle: new Set(d.battle ?? []),
     daylight: d.daylight ?? null,
     standingOrders: new Map(d.standingOrders ?? []),
+    hexStock: new Map(d.hexStock ?? []),
+    // An old snapshot's garrisons are posted to where they stand, as the reducer does.
+    postings: new Map([
+      ...d.units
+        .filter((u) => (u.kind as string) === 'garrison' && u.column[0] !== undefined)
+        .map((u): [string, string] => [u.id, `${u.column[0]!.q},${u.column[0]!.r}`]),
+      ...(d.postings ?? []),
+    ]),
   };
 }
 

@@ -18,6 +18,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import {
+  dateAt,
   DEFAULT_CONFIG,
   DEFAULT_THEME,
   key,
@@ -47,6 +48,10 @@ import {
   setDaylight,
   setFormation,
   setStandingOrders,
+  setDiscipline,
+  recordCombat,
+  postGarrison,
+  recallGarrison,
   setUnitStats,
   renameCommander,
   setTask,
@@ -76,6 +81,7 @@ import { Composer, type Draft } from './panels/Composer.jsx';
 import { ContactPanel } from './panels/ContactPanel.jsx';
 import { Help } from './panels/Help.jsx';
 import { LayerControls } from './panels/Layers.jsx';
+import { RationsPanel, RefereeSupplyPanel } from './panels/Rations.jsx';
 import { HexPanel } from './panels/HexPanel.js';
 import { DayNight, DaylightControl, StandingOrdersPanel } from './panels/Hours.jsx';
 import { UnitEdit } from './panels/UnitEdit.jsx';
@@ -646,6 +652,13 @@ function Console({ // eslint-disable-line complexity
   const giveStandingOrders = (unitId: string, orders: StandingOrders | null) =>
     setStandingOrders(session, unitId, orders).then(refusal);
 
+  const giveRations = (unitId: string) => (supply: string, level: string, cascade: boolean) =>
+    setDiscipline(session, unitId, supply, level, cascade).then(refusal);
+
+  /** The settlement on a hex, by name, or null. */
+  const townAt = (k: string | undefined): string | null =>
+    k === undefined ? null : (board.world.hexes.get(k)?.settlementName ?? null);
+
   /**
    * Every identity this browser actually holds a token for.
    *
@@ -835,6 +848,7 @@ function Console({ // eslint-disable-line complexity
         cfg={cfg}
         clockHours={view.campaign.clockHours}
         patrolsOut={patrolsOf(unit.id).length}
+        garrisonOf={townAt(view.postings?.[unit.id]) ?? undefined}
         {...(parent === undefined ? {} : { parent })}
       />
     );
@@ -930,6 +944,12 @@ function Console({ // eslint-disable-line complexity
         <div className="clock">
           <DayNight cfg={cfg} hours={view.campaign.clockHours} />
           {dayHour(view.campaign.clockHours)}
+          <span className="muted clock-date">
+            {(() => {
+              const d = dateAt(cfg, view.campaign.clockHours);
+              return copy.clock.date(d.day, d.month, d.year);
+            })()}
+          </span>
           {isReferee && (
             <span className="clock-controls">
               <button onClick={() => advance(1)}>{copy.console.advanceHour}</button>
@@ -1309,6 +1329,7 @@ function Console({ // eslint-disable-line complexity
           riders={board.riders}
           plans={plans}
           battle={board.battle}
+          foraged={board.foraged}
           focus={focus}
           onPick={
             ordering === null
@@ -1513,6 +1534,14 @@ function Console({ // eslint-disable-line complexity
                   onSave={(orders) => giveStandingOrders(ownFormation.id, orders)}
                 />
               )}
+              {ownFormation !== null && (
+                <RationsPanel
+                  unit={ownFormation}
+                  cfg={cfg}
+                  forReferee={false}
+                  onOrder={giveRations(ownFormation.id)}
+                />
+              )}
               </div>
             </>
           )}
@@ -1584,6 +1613,27 @@ function Console({ // eslint-disable-line complexity
             />
           )}
 
+          {isReferee && shownUnit !== null && shownUnit.parentUnitId == null && (
+            <RationsPanel
+              key={`rations:${shownUnit.id}`}
+              unit={shownUnit}
+              cfg={cfg}
+              forReferee
+              onOrder={giveRations(shownUnit.id)}
+            />
+          )}
+
+          {isReferee && shownUnit !== null && shownUnit.parentUnitId == null && (
+            <RefereeSupplyPanel
+              key={`fighting:${shownUnit.id}`}
+              town={townAt(shownUnit.column[0] === undefined ? undefined : key(shownUnit.column[0]))}
+              posted={view.postings?.[shownUnit.id] !== undefined}
+              onCombat={(hours) => recordCombat(session, shownUnit.id, hours).then(refusal)}
+              onPost={() => postGarrison(session, shownUnit.id).then(refusal)}
+              onRecall={() => recallGarrison(session, shownUnit.id).then(refusal)}
+            />
+          )}
+
           {shownUnit !== null && unitPanel(shownUnit)}
 
           {isReferee && shownUnit !== null && (
@@ -1591,6 +1641,7 @@ function Console({ // eslint-disable-line complexity
               key={`edit:${shownUnit.id}`}
               unit={shownUnit}
               clockHours={view.campaign.clockHours}
+              cfg={cfg}
               formations={[...board.units.values()].filter(
                 (u) => u.faction === shownUnit.faction && u.parentUnitId == null,
               )}
@@ -1606,6 +1657,7 @@ function Console({ // eslint-disable-line complexity
               report={shownReport}
               faction={board.factions.get(shownReport.faction)}
               clockHours={clock}
+              cfg={cfg}
             />
           )}
 

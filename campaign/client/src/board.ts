@@ -63,6 +63,8 @@ export interface Board {
   readonly visible: ReadonlySet<HexKey>;
   /** Ground being fought over, as far as this viewer knows of it. */
   readonly battle: ReadonlySet<HexKey>;
+  /** What is left of foraged country, for the hexes this viewer is told about. */
+  readonly foraged: ReadonlyMap<HexKey, number>;
 }
 
 export function boardFrom(view: ClientView, theme: Theme): Board {
@@ -170,6 +172,8 @@ export function boardFrom(view: ClientView, theme: Theme): Board {
     surveyed: new Set(view.surveyed),
     visible: new Set(view.visible),
     battle: new Set(view.battle),
+    // Tolerated as absent, for a server from before supply had a map.
+    foraged: new Map(Object.entries(view.hexStock ?? {})),
   };
 }
 

@@ -49,11 +49,14 @@ export function Bar({
   value,
   max,
   invert = false,
+  text,
 }: {
   label: string;
   value: number;
   max: number;
   invert?: boolean;
+  /** Said instead of `value / max`, for a bar whose number means something else. */
+  text?: string;
 }) {
   const frac = max > 0 ? Math.max(0, Math.min(1, value / max)) : 0;
   const health = invert ? 1 - frac : frac;
@@ -68,8 +71,12 @@ export function Bar({
         />
       </span>
       <span className="bar-value">
-        {Math.round(value)}
-        <span className="muted"> / {Math.round(max)}</span>
+        {text ?? (
+          <>
+            {Math.round(value)}
+            <span className="muted"> / {Math.round(max)}</span>
+          </>
+        )}
       </span>
     </div>
   );

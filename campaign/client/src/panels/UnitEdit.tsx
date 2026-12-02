@@ -15,13 +15,17 @@ import {
   EXPERIENCES,
   FORMATIONS,
   isPatrol,
+  poolFor,
   roadHoursWithin,
+  supplyStatuses,
   TRAITS,
   UNIT_KINDS,
   unitStatProblems,
   type Echelon,
+  type CampaignConfig,
   type Experience,
   type Formation,
+  type SupplyKinds,
   type Trait,
   type Unit,
   type UnitKind,
@@ -29,6 +33,7 @@ import {
 } from '@campaign/shared';
 
 import { copy, prettify } from '../copy.js';
+import { levelName, measureName, supplyName } from '../supply.js';
 
 import { echelonLabel } from './Orbat.jsx';
 
@@ -37,10 +42,6 @@ const NUMBERS = [
   'paperStrength',
   'fatigue',
   'morale',
-  'provisions',
-  'maxProvisions',
-  'equipment',
-  'maxEquipment',
   'guns',
   'marchSpeedKmh',
   'spacingM',
@@ -64,20 +65,23 @@ interface Draft {
   readonly traits: readonly Trait[];
   /** Held as typed, so a half-typed number is not snapped to something else. */
   readonly numbers: Readonly<Record<NumberField, string>>;
+  /**
+   * By kind: how long it lasts at the kind's usual level, and what a soldier carries.
+   *
+   * In days or hours rather than the pool, which is what a referee has in their head; the
+   * pool is worked out on the way out, at the strength the form is about to set.
+   */
+  readonly supply: Readonly<Record<string, { readonly amount: string; readonly cap: string }>>;
 }
 
 /** Two decimals at most: enough for hours and km/h, and what a referee would type. */
 const shown = (n: number): string => String(Math.round(n * 100) / 100);
 
-function draftOf(unit: Unit, clockHours: number): Draft {
+function draftOf(unit: Unit, clockHours: number, kinds: SupplyKinds): Draft {
   const current: Record<NumberField, number> = {
     paperStrength: unit.paperStrength,
     fatigue: unit.fatigue,
     morale: unit.morale,
-    provisions: unit.provisions,
-    maxProvisions: unit.maxProvisions,
-    equipment: unit.equipment,
-    maxEquipment: unit.maxEquipment,
     guns: unit.guns,
     marchSpeedKmh: unit.marchSpeedKmh,
     spacingM: unit.spacingM,
@@ -99,8 +103,17 @@ function draftOf(unit: Unit, clockHours: number): Draft {
     numbers: Object.fromEntries(
       NUMBERS.map((f) => [f, shown(current[f])]),
     ) as Record<NumberField, string>,
+    supply: Object.fromEntries(
+      supplyStatuses(kinds, unit).map((s) => [
+        s.kind.id,
+        { amount: shown(s.atDefault), cap: shown(s.cap) },
+      ]),
+    ),
   };
 }
+
+/** Blank is not zero: it is refused as not a number rather than quietly emptying a field. */
+const typed = (s: string): number => (s.trim() === '' ? NaN : Number(s));
 
 /** What the draft changes, against what the unit is now. Empty when nothing. */
 function changesFrom( // eslint-disable-line complexity
@@ -108,6 +121,8 @@ function changesFrom( // eslint-disable-line complexity
   was: Draft,
   clockHours: number,
   underWay: Unit['formationChange'],
+  unit: Unit,
+  kinds: SupplyKinds,
 ): UnitStatChanges {
   const out: Record<string, unknown> = {};
   if (draft.name !== was.name) out.name = draft.name;
@@ -135,37 +150,54 @@ function changesFrom( // eslint-disable-line complexity
   const traits = [...draft.traits].sort().join();
   if (traits !== [...was.traits].sort().join()) out.traits = draft.traits;
   for (const f of NUMBERS) {
-    if (draft.numbers[f] !== was.numbers[f]) {
-      // Blank is not zero: it is refused as not a number rather than quietly emptying a field.
-      out[f] = draft.numbers[f].trim() === '' ? NaN : Number(draft.numbers[f]);
-    }
+    if (draft.numbers[f] !== was.numbers[f]) out[f] = typed(draft.numbers[f]);
   }
+
+  // A pool is the days typed times the strength the unit will have once this is saved, so
+  // raising the strength and the days together gives the new men their bread too.
+  const strength = Number.isFinite(typed(draft.numbers.paperStrength))
+    ? typed(draft.numbers.paperStrength)
+    : unit.paperStrength;
+  const supplies: Record<string, number> = {};
+  const supplyCaps: Record<string, number> = {};
+  for (const kind of Object.values(kinds)) {
+    const now = draft.supply[kind.id];
+    const then = was.supply[kind.id];
+    if (now === undefined || then === undefined) continue;
+    if (now.amount !== then.amount) supplies[kind.id] = poolFor(kind, typed(now.amount), strength);
+    if (now.cap !== then.cap) supplyCaps[kind.id] = typed(now.cap);
+  }
+  if (Object.keys(supplies).length > 0) out.supplies = supplies;
+  if (Object.keys(supplyCaps).length > 0) out.supplyCaps = supplyCaps;
   return out as UnitStatChanges;
 }
 
 export function UnitEdit({
   unit,
   clockHours,
+  cfg,
   formations,
   onSave,
   onReassign,
 }: {
   unit: Unit;
   clockHours: number;
+  cfg: CampaignConfig;
   /** The formations of its side a patrol could answer to. */
   formations: readonly Unit[];
   onSave: (changes: UnitStatChanges) => Promise<string | null>;
   /** Give a patrol to another formation. */
   onReassign: (parentUnitId: string) => Promise<string | null>;
 }) {
-  const was = draftOf(unit, clockHours);
+  const kinds = cfg.supplyKinds;
+  const was = draftOf(unit, clockHours, kinds);
   const held = JSON.stringify(was);
   const [draft, setDraft] = useState<Draft>(was);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    setDraft(draftOf(unit, clockHours));
+    setDraft(draftOf(unit, clockHours, kinds));
     // Keyed on the content: a fresh view carries an equal unit in a new object every time
     // the clock moves, and resetting on that would eat what the referee is typing.
   }, [held]);
@@ -173,7 +205,7 @@ export function UnitEdit({
   const [parent, setParent] = useState(unit.parentUnitId ?? '');
   useEffect(() => setParent(unit.parentUnitId ?? ''), [unit.parentUnitId]);
 
-  const changes = changesFrom(draft, was, clockHours, unit.formationChange);
+  const changes = changesFrom(draft, was, clockHours, unit.formationChange, unit, kinds);
   const changed = Object.keys(changes).length > 0;
   const problems = unitStatProblems(changes);
 
@@ -307,6 +339,41 @@ export function UnitEdit({
             />
           </label>
           {NUMBERS.map(number)}
+          {supplyStatuses(kinds, unit).map((s) => {
+            const id = s.kind.id;
+            const field = (which: 'amount' | 'cap', label: string) => (
+              <label key={`${id}-${which}`}>
+                <span>{label}</span>
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  min={0}
+                  value={draft.supply[id]?.[which] ?? ''}
+                  disabled={busy}
+                  onChange={(e) =>
+                    setDraft({
+                      ...draft,
+                      supply: {
+                        ...draft.supply,
+                        [id]: { ...draft.supply[id]!, [which]: e.target.value },
+                      },
+                    })
+                  }
+                />
+              </label>
+            );
+            return [
+              field(
+                'amount',
+                copy.supply.editAmount(
+                  supplyName(id),
+                  measureName(s),
+                  levelName(s.kind.defaultDiscipline),
+                ),
+              ),
+              field('cap', copy.supply.editCap(supplyName(id), measureName(s))),
+            ];
+          })}
         </div>
 
         <div className="field">

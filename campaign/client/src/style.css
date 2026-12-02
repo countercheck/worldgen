@@ -135,6 +135,10 @@ button.home:hover {
   color: inherit;
 }
 
+.clock-date {
+  margin-left: 0.5em;
+}
+
 .clock {
   margin-left: auto;
   color: var(--muted);
@@ -1565,6 +1569,11 @@ button.more-home {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+
+  /* The day is enough on a phone; the calendar date would push the header off the screen. */
+  .clock-date {
+    display: none;
   }
 
   /* Both live in the More sheet on a phone, and the header needs the width. */

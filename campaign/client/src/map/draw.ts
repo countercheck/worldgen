@@ -140,10 +140,20 @@ export interface MapLayers {
   readonly rivers: boolean;
   readonly crossings: boolean;
   readonly ports: boolean;
+  /** Country foragers have stripped: what is left of its food. */
+  readonly foraged: boolean;
 }
 
 /** The overlays, in the order a control lists them. */
-export const OVERLAYS = ['names', 'settlements', 'roads', 'rivers', 'crossings', 'ports'] as const;
+export const OVERLAYS = [
+  'names',
+  'settlements',
+  'roads',
+  'rivers',
+  'crossings',
+  'ports',
+  'foraged',
+] as const;
 export type Overlay = (typeof OVERLAYS)[number];
 
 /** Everything on, over the terrain: the map as it was before there were layers. */
@@ -155,6 +165,7 @@ export const ALL_LAYERS: MapLayers = {
   rivers: true,
   crossings: true,
   ports: true,
+  foraged: true,
 };
 
 /** Paper and water, for reading the road and river networks with nothing behind them. */
@@ -854,7 +865,51 @@ function drawBattleGround(
   ctx.restore();
 }
 
-/** Everything that follows the cursor. Redrawn every frame; must stay cheap. *//** Everything that follows the cursor. Redrawn every frame; must stay cheap. */
+/**
+ * Country foragers have stripped, hatched closer and darker the less is left.
+ *
+ * Diagonal lines rather than a wash, so the biome, roads and rivers still read through
+ * them. Dark brown, the colour of turned earth, so they show on olive farmland; and no
+ * faction's, because a ravaged hex is the farmers' loss whoever did it. The lines run on
+ * one grid across the map, so neighbours stripped alike join into one hatched patch. Only
+ * hexes below whole are in the map, so this stays a handful of hexes however large the
+ * world.
+ */
+function drawForaged(
+  ctx: CanvasRenderingContext2D,
+  view: View,
+  stock: ReadonlyMap<HexKey, number> | undefined,
+): void {
+  if (stock === undefined || stock.size === 0) return;
+  ctx.save();
+  ctx.lineWidth = Math.max(1.5, view.size * 0.12);
+  ctx.lineCap = 'butt';
+  for (const [k, left] of stock) {
+    const stripped = 1 - Math.max(0, Math.min(1, left));
+    if (stripped <= 0) continue;
+    const [q, r] = k.split(',').map(Number);
+    const c = toScreen({ q: q!, r: r! }, view);
+    // From three lines across a lightly foraged hex to about seven across a bare one.
+    const gap = Math.max(3, view.size * (0.75 - 0.45 * stripped));
+    ctx.save();
+    hexPath(ctx, c, view.size * 0.96);
+    ctx.clip();
+    ctx.strokeStyle = `rgba(62,36,12,${(0.6 + 0.35 * stripped).toFixed(3)})`;
+    ctx.beginPath();
+    // Lines x − y = n·gap, on the map's grid so they line up from hex to hex.
+    const reach = view.size * 2;
+    const first = Math.ceil((c.x - c.y - reach) / gap) * gap;
+    for (let d = first; d <= c.x - c.y + reach; d += gap) {
+      ctx.moveTo(c.y + d - reach, c.y - reach);
+      ctx.lineTo(c.y + d + reach, c.y + reach);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+/** Everything that follows the cursor. Redrawn every frame; must stay cheap. */
 export function drawOverlay( // eslint-disable-line complexity
   ctx: CanvasRenderingContext2D,
   view: View,
@@ -873,9 +928,14 @@ export function drawOverlay( // eslint-disable-line complexity
     plans?: readonly Plan[] | undefined;
     /** Ground being fought over. */
     battle?: ReadonlySet<HexKey> | undefined;
+    /** What is left of foraged country, for hexes below whole. Empty when the layer is off. */
+    foraged?: ReadonlyMap<HexKey, number> | undefined;
   },
 ): void {
   ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+
+  // Under the battle, which is the more urgent thing to see on the same ground.
+  drawForaged(ctx, view, opts.foraged);
 
   // Under everything. A battlefield is ground, not a thing standing on it, and the
   // formations in the fighting have to stay readable over the top of it.

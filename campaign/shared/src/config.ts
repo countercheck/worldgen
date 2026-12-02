@@ -12,6 +12,7 @@
 import type { DecisionTrigger } from './task.js';
 import type { LandCover } from './world.js';
 import { FOOTPRINT, type FootprintShape } from './column.js';
+import { DEFAULT_SUPPLY_KINDS, type SupplyKinds } from './supply.js';
 import type { Experience, Formation, Trait, UnitKind } from './unit.js';
 
 /**
@@ -42,11 +43,9 @@ export const DEFAULT_SPEEDS: SpeedTable = {
   hq: { highway: 5, road: 5, off_road: 3, bad_going: 1 },
   courier: { highway: 10, road: 10, off_road: 6, bad_going: 2 },
   convoy: { highway: 1, road: 1, off_road: 2 / 3, bad_going: 1 / 3 },
-  // The rules give no row for these. Artillery moves with the guns, so it takes the
-  // infantry rate; a garrison cannot manoeuvre at all until collected, and its rate is
-  // only ever used if a referee marches one anyway.
+  // The rules give no row for this. Artillery moves with the guns, so it takes the
+  // infantry rate.
   artillery_reserve: { highway: 3, road: 3, off_road: 2, bad_going: 1 },
-  garrison: { highway: 3, road: 3, off_road: 2, bad_going: 1 },
 };
 
 /** Traits that shift march speed, in km/h. */
@@ -265,6 +264,77 @@ export interface CampaignConfig {
    */
   readonly footprint: Readonly<Record<Formation, FootprintShape>>;
 
+  // ---- supply ---------------------------------------------------------
+  /**
+   * The kinds of supply this campaign uses, keyed by id.
+   *
+   * The rules' food and equipment by default. Each kind carries its own consumption,
+   * ration levels, battle score and empty rule — see `supply.ts`. A table: an override
+   * replaces the whole set, so a scenario that adds water restates food and equipment too.
+   */
+  readonly supplyKinds: SupplyKinds;
+  /**
+   * What a hex's harvest is worth to a foraging army, against one day of it.
+   *
+   * A day's surplus alone is far too little: a foraging party empties the barns, not this
+   * morning's milk. This stands for the barns. Calibrated against generated worlds so a
+   * division camped in rich friendly country — the best tenth of the map — finds its
+   * day's food from the surplus alone, as the rules have it, and one in poor country a
+   * tenth or so. See the forage-table test in `midnight.test.ts`.
+   */
+  readonly forageYieldMultiplier: number;
+  /**
+   * How far a formation's foraging parties go from the ground it stands on, in hexes.
+   * Null: it does not forage at all.
+   *
+   * Judgements, chosen so occupation feeds best — it is what occupation is for — and a
+   * column on the march, with no time to send parties out, forages the road it is on.
+   * Occupation's three hexes about a folded column is the rules' 5 × 10 km.
+   */
+  readonly forageReach: Readonly<Record<Formation, number | null>>;
+  /**
+   * The formations every formation forages in, trait or no. Anywhere else foraging needs
+   * the `foraging` trait.
+   *
+   * Every army of the period requisitioned from the country it was quartered in; what set
+   * the French apart was living off it on the march and at each night's halt, where the
+   * others waited for the bread wagons. So occupation feeds anyone, and march and rest
+   * feed only the trait.
+   */
+  readonly forageWithoutTrait: readonly Formation[];
+  /**
+   * Whether foragers take the growers' own food once the surplus is gone. Taking it is what
+   * ravages the country. A scenario can forbid it, for an army ordered not to strip a
+   * friendly province.
+   */
+  readonly forageConfiscates: boolean;
+  /**
+   * What a town's own people add to its hex's food, as a share of a grower each.
+   *
+   * Townsfolk buy their bread rather than grow it, so a town adds no harvest — the market's
+   * surplus is already counted where it was grown. What it adds is what its households and
+   * merchants hold, which troops quartered on them eat: it counts only in the reserve, so
+   * taking it ravages the town as it would a village. A judgement, tuned in the calibration.
+   */
+  readonly townForageShare: number;
+  /** Fatigue an hour of fighting costs, on top of what it uses up. The rules' +1. */
+  readonly combatFatiguePerHour: number;
+  /**
+   * The share of its food a ravaged hex gets back in a month, by month, January first.
+   *
+   * Twenty per cent a month in the growing and harvest months, nothing in the lean ones.
+   * Which months are which is the scenario's: this default is a northern European year.
+   */
+  readonly recoveryPerMonth: readonly number[];
+
+  // ---- the calendar ---------------------------------------------------
+  /**
+   * The date at hour zero of the campaign clock, as `YYYY-MM-DD`. Midnight at its start.
+   *
+   * A judgement for the default: the summer of 1815.
+   */
+  readonly startDate: string;
+
   // ---- what a formation is --------------------------------------------
   /** A division may not be formed or split below this. */
   readonly minDivisionPaperStrength: number;
@@ -313,7 +383,6 @@ export const DEFAULT_KIND_DEFAULTS: Readonly<
   cavalry: { marchSpeedKmh: 5, spacingM: 3 },
   hq: { marchSpeedKmh: 5, spacingM: 1 },
   artillery_reserve: { marchSpeedKmh: 3, spacingM: 3 },
-  garrison: { marchSpeedKmh: 3, spacingM: 0.5 },
   convoy: { marchSpeedKmh: 1, spacingM: 3 },
 };
 
@@ -335,7 +404,6 @@ export const DEFAULT_FATIGUE_CLASS: Readonly<Record<UnitKind, FatigueClass>> = {
   cavalry: 'cavalry',
   hq: 'cavalry',
   artillery_reserve: 'infantry',
-  garrison: 'infantry',
   convoy: 'infantry',
 };
 
@@ -425,6 +493,16 @@ export const DEFAULT_CONFIG: CampaignConfig = {
   campIllShare: 0.2,
   formationChangeHours: DEFAULT_FORMATION_CHANGE_HOURS,
   footprint: FOOTPRINT,
+  supplyKinds: DEFAULT_SUPPLY_KINDS,
+  forageYieldMultiplier: 24,
+  forageReach: { march: 0, rest: 1, occupation: 3, battle: null, rout: null },
+  forageWithoutTrait: ['occupation'],
+  forageConfiscates: true,
+  combatFatiguePerHour: 1,
+  townForageShare: 0.25,
+  //                J  F  M  A    M    J    J    A    S    O    N  D
+  recoveryPerMonth: [0, 0, 0, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0, 0],
+  startDate: '1815-06-01',
 };
 
 /** A campaign's overrides, merged onto the defaults. */
