@@ -632,21 +632,22 @@ export function reduce(state: CampaignState, event: LoggedEvent): CampaignState 
       return { ...s, clockHours: Math.max(s.clockHours, p.toHours) };
 
     case 'discipline_set': {
-      let next = s;
+      // One copy of the roster for the whole cascade, not one per formation it reached.
+      const units = new Map(s.units);
       for (const id of p.unitIds) {
-        const unit = next.units.get(id);
+        const unit = units.get(id);
         if (unit === undefined) continue;
         // Starving men are not put on half rations by an order: they will be, once fed.
         if (unit.forcedFrom !== undefined && Object.hasOwn(unit.forcedFrom, p.supply)) {
-          next = withUnit(next, { ...unit, forcedFrom: { ...unit.forcedFrom, [p.supply]: p.level } });
+          units.set(id, { ...unit, forcedFrom: { ...unit.forcedFrom, [p.supply]: p.level } });
           continue;
         }
         const disciplines = { ...unit.disciplines };
         if (p.level === null) delete disciplines[p.supply];
         else disciplines[p.supply] = p.level;
-        next = withUnit(next, { ...unit, disciplines });
+        units.set(id, { ...unit, disciplines });
       }
-      return next;
+      return { ...s, units };
     }
 
     case 'discipline_forced': {

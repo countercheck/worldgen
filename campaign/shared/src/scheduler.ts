@@ -1235,7 +1235,7 @@ function simulate(state: CampaignState, world: World, base: CampaignConfig, rng:
         emit({ kind: 'day_rolled', toHours: hourStart });
         // Everyone who made no camp in the day just ended eats for it here, where they stand.
         feed(midnight(world, cfg, s, { day: dayOf(hourStart) - 1 }), hourStart);
-        const recovered = recoveries(cfg, s, hourStart);
+        const recovered = recoveries(world, cfg, s, hourStart);
         if (recovered.length > 0) emit({ kind: 'hexes_recovered', hexes: recovered });
       }
 

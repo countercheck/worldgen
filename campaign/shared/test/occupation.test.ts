@@ -204,6 +204,23 @@ describe('a garrison', () => {
     expect(midnight(w, cfg, posted).supplied[0]!.used.food).toBe(6000);
   });
 
+  it('is not posted while marching, which would make it the garrison of a town it is leaving', () => {
+    const w = country(20000);
+    const s = run({ kind: 'set_task', unitId: 'd', destination: { q: 14, r: 10 } }, stateOf([division('d', TOWN)]), w)
+      .state;
+    expect(run({ kind: 'post_garrison', unitId: 'd' }, s, w).ok).toBe(false);
+  });
+
+  it('ends its posting when put somewhere else by hand, and not when put back in the town', () => {
+    const w = country(20000);
+    const s = run({ kind: 'post_garrison', unitId: 'd' }, stateOf([division('d', TOWN)]), w).state;
+    const away = run({ kind: 'teleport_unit', unitId: 'd', column: [{ q: 14, r: 10 }] }, s, w);
+    expect(away.events.map((e) => e.payload.kind)).toEqual(['garrison_recalled', 'unit_teleported']);
+    expect(away.state.postings.size).toBe(0);
+    const stays = run({ kind: 'teleport_unit', unitId: 'd', column: [TOWN] }, s, w);
+    expect(stays.state.postings.get('d')).toBe(key(TOWN));
+  });
+
   it('ends its posting when marched out, and the log says so', () => {
     const w = country(20000);
     const s = run({ kind: 'post_garrison', unitId: 'd' }, stateOf([division('d', TOWN)]), w).state;

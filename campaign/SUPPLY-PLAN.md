@@ -342,7 +342,8 @@ than *a number changed*.
   **The `garrison` unit kind is retired**: an old log's or snapshot's garrison reads as
   infantry posted where it stands. The posting is its own state (`CampaignState.postings`,
   unit → town hex), not a march task, because tasks are marches. `post_garrison` and
-  `recall_garrison` are the referee's. Marching a garrison out recalls it, in the log.
+  `recall_garrison` are the referee's. A division on the march can't be posted. Marching
+  a garrison out, or putting it somewhere else by hand, recalls it, in the log.
   Only a division may be posted; anything smaller is a picket (soft, so the referee can
   insist).
 - A garrison eats like any other formation: the posting gives it no food of its own. In

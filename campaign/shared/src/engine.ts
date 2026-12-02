@@ -562,7 +562,10 @@ export function check( // eslint-disable-line complexity
         v.push(hard(CODES.MALFORMED, `${u.name} is not standing in a town or village`));
       } else if (state.postings.has(u.id)) {
         v.push(hard(CODES.MALFORMED, `${u.name} is already a garrison`));
-      } else if (isPatrol(u) || !isDivision(u)) {
+      } else if (state.tasks.get(u.id)?.complete === false) {
+        // Posted on its way through, it would be the garrison of a town it is leaving.
+        v.push(hard(CODES.MALFORMED, `${u.name} is marching; halt it before posting it`));
+      } else if (!isDivision(u)) {
         v.push(soft(CODES.NOT_A_DIVISION, `only a division can be a garrison; anything smaller is a picket`));
       }
       break;
@@ -1033,8 +1036,16 @@ export function decide( // eslint-disable-line complexity
     case 'reassign_patrol':
       return [{ kind: 'patrol_reassigned', unitId: cmd.unitId, parentUnitId: cmd.parentUnitId }];
 
-    case 'teleport_unit':
-      return [{ kind: 'unit_teleported', unitId: cmd.unitId, column: cmd.column }];
+    case 'teleport_unit': {
+      // Put somewhere else by hand, a garrison has left its town, and the log says so.
+      const posted = state.postings.get(cmd.unitId);
+      const head = cmd.column[0];
+      const left = posted !== undefined && (head === undefined || key(head) !== posted);
+      return [
+        ...(left ? [{ kind: 'garrison_recalled' as const, unitId: cmd.unitId }] : []),
+        { kind: 'unit_teleported', unitId: cmd.unitId, column: cmd.column },
+      ];
+    }
 
     case 'reveal':
       return [{ kind: 'hexes_surveyed', commanderId: cmd.commanderId, coords: cmd.coords }];

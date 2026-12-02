@@ -144,6 +144,13 @@ describe('eating', () => {
     expect(day.used.equipment).toBeUndefined();
   });
 
+  it('raises no running-low warning the night hunger puts it on starving', () => {
+    // Half a day left: it was already low this morning, and starving is its own news.
+    const night = midnight(poor, cfg, stateOf([division('d', { supplies: { food: 5000 } })]));
+    expect(night.levels.map((l) => l.level)).toEqual(['starving']);
+    expect(night.low).toEqual([]);
+  });
+
   it('eats half as much on half rations, and minds it', () => {
     const u = division('d', { disciplines: { food: 'half' } });
     const day = midnight(poor, cfg, stateOf([u])).supplied[0]!;

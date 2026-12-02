@@ -2339,6 +2339,17 @@ describe('ravaged country at midnight', () => {
     expect(order.indexOf('hexes_recovered')).toBeGreaterThan(order.lastIndexOf('day_supplied'));
   });
 
+  it('does not recover anywhere in an occupation’s zone, where the men are quartered', () => {
+    const zone = (formation: 'rest' | 'occupation'): CampaignState => ({
+      ...stateFrom({ units: [unit('red-1', 'red', { q: 5, r: 5 }, { formation })] }),
+      hexStock: new Map([['7,5', 0.5]]),
+    });
+    expect(recovered(advance(zone('occupation'), world, cfg, clean, { hours: 20 }).payloads)).toEqual([]);
+    expect(recovered(advance(zone('rest'), world, cfg, clean, { hours: 20 }).payloads)).toEqual([
+      [{ hex: '7,5', state: 0.5 + 0.2 / 30 }],
+    ]);
+  });
+
   it('recovers nothing in a lean month', () => {
     const winter = { ...cfg, startDate: '1815-12-01' };
     expect(recovered(advance(ravaged(), world, winter, clean, { hours: 20 }).payloads)).toEqual([]);

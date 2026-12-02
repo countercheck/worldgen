@@ -319,10 +319,12 @@ function kindDay(kind: SupplyKind, u: Unit, land: number): KindDay {
   const unmet = need - fromLand - fromPool;
   const { level, change } = emptyRule(kind, u, unmet);
 
+  // Days left at the level it means to be on: on starving, the wagons would last forever.
   let low: SupplyLow | null = null;
   if (kind.lowAt !== undefined) {
-    const before = remaining(kind, pool, mouths(u), level);
-    const after = remaining(kind, pool - fromPool, mouths(u), level);
+    const meant = intendedLevel(kind, u);
+    const before = remaining(kind, pool, mouths(u), meant);
+    const after = remaining(kind, pool - fromPool, mouths(u), meant);
     if (before >= kind.lowAt && after < kind.lowAt) {
       low = { unitId: u.id, kind: kind.id, remaining: after };
     }

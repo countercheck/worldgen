@@ -19,8 +19,8 @@
 
 import type { CampaignConfig } from './config.js';
 import { recoveryPerDay } from './calendar.js';
-import { occupied } from './column.js';
 import { key, type HexKey } from './hex.js';
+import { exposedHexes } from './recon.js';
 import type { CampaignState } from './state.js';
 import type { World, WorldHex } from './world.js';
 
@@ -97,7 +97,8 @@ export interface Recovery {
  * same on every replay. Empty when nothing changes — a lean month, or nothing ravaged.
  */
 export function recoveries(
-  cfg: Pick<CampaignConfig, 'startDate' | 'recoveryPerMonth' | 'footprint'>,
+  world: World,
+  cfg: CampaignConfig,
   s: Pick<CampaignState, 'hexStock' | 'units'>,
   atHours: number,
 ): Recovery[] {
@@ -105,8 +106,10 @@ export function recoveries(
   if (rate <= 0 || s.hexStock.size === 0) return [];
 
   const stood = new Set<HexKey>();
+  // Where the troops are: the column, or every village of an occupation's zone, since the
+  // men are quartered in all of them.
   for (const u of s.units.values()) {
-    for (const c of occupied(u, 'road', cfg.footprint)) stood.add(key(c));
+    for (const c of exposedHexes(world, cfg, u)) stood.add(key(c));
   }
 
   const out: Recovery[] = [];
