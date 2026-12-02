@@ -1167,6 +1167,12 @@ class WorldConfig:
     lumber_min_score: float = 35.0
     lumber_min_separation: int = 10
     lumber_people_per_wood_hex: float = 3.0
+    # The era `mine_workforce` and `lumber_people_per_wood_hex` are stated for, as
+    # `yield_multiplier` x `people_per_food`: 136 is the default, England c. 1800. Both
+    # workforces scale by this config's product over it, so a seam employs fewer in Roman
+    # Britain (0.5 x 50, about a fifth) and more in Belgium c. 1830 (4.0 x 80, about 2.4x),
+    # as the country's density does. 0 turns the scaling off. tech-debt #115.
+    workforce_era_density: float = 136.0
     # A workforce joins a settlement this close instead of founding a village beside it.
     resource_attach_radius: int = 1
     resource_draw_share: float = 0.25
@@ -1481,7 +1487,7 @@ class WorldConfig:
     # dataclass machinery assigns every field before calling this, but it read as
     # though those settings did not exist yet and it put a 350-line method between
     # two halves of one list.
-    def __post_init__(self) -> None:
+    def __post_init__(self) -> None:  # noqa: C901
         if self.grid_layout not in GRID_LAYOUTS:
             raise ValueError(
                 f"unknown grid_layout {self.grid_layout!r}; choose from {', '.join(GRID_LAYOUTS)}"
@@ -1878,10 +1884,13 @@ class WorldConfig:
             "lumber_min_score",
             "lumber_min_separation",
             "lumber_people_per_wood_hex",
+            "workforce_era_density",
             "resource_attach_radius",
             "resource_min_population",
         ):
-            if getattr(self, name) < 0:
+            # Not `< 0`, which NaN passes; it would reach the stage as a scale nobody can
+            # round to whole people.
+            if not getattr(self, name) >= 0:
                 raise ValueError(f"{name} must be >= 0, got {getattr(self, name)}")
         if not 0.0 < self.resource_draw_share <= 1.0:
             raise ValueError(
@@ -2050,7 +2059,7 @@ class WorldConfig:
         """
         if self.lapse_rate_c_per_km <= 0.0:
             return float("inf")
-        drop = self.mean_temperature_c - self.biome_treeline_temp_c
+        drop = self.mean_temperature_c - self.biome_treeline_temp_c  # type: ignore[operator]
         return max(0.0, drop / self.lapse_rate_c_per_km * 1000.0)
 
     def pet_mm(self, temp_c: float | None = None) -> float:
@@ -2062,12 +2071,12 @@ class WorldConfig:
         """
         if temp_c is None:
             temp_c = self.mean_temperature_c
-        return self.evapotranspiration_base_mm + self.evapotranspiration_per_c_mm * max(0.0, temp_c)
+        return self.evapotranspiration_base_mm + self.evapotranspiration_per_c_mm * max(0.0, temp_c)  # type: ignore[operator, type-var]
 
     @property
     def growing_season_indices(self) -> tuple[int, ...]:
         """`growing_seasons` as places in `SEASONS`, for indexing `Hex.season_precip_mm`."""
-        return tuple(SEASONS.index(s) for s in self.growing_seasons)
+        return tuple(SEASONS.index(s) for s in self.growing_seasons)  # type: ignore[union-attr]
 
     def runoff_mm(self, precip_mm: float, temp_c: float | None = None) -> float:
         """How much of a year's rain runs off, rather than returning to the air.
@@ -2117,10 +2126,21 @@ class WorldConfig:
             temp_c = self.mean_temperature_c
         pet = self.pet_mm(temp_c)
         year = sum(
-            self._pike_runoff_mm(precip_mm * share * len(SEASONS), pet) / len(SEASONS)
-            for share in self.season_shares
+            self._pike_runoff_mm(precip_mm * share * len(SEASONS), pet) / len(SEASONS)  # type: ignore[misc, operator]
+            for share in self.season_shares  # type: ignore[union-attr]
         )
         return max(self.min_runoff_mm, year)
+
+    def workforce_scale(self) -> float:
+        """How many times its stated size a mine or lumber camp's workforce is in this era.
+
+        Density on the era table is close to linear in `yield_multiplier` x `people_per_food`,
+        so a workforce follows the same product, relative to `workforce_era_density`. Exactly
+        1.0 at the defaults, and when the scaling is off.
+        """
+        if self.workforce_era_density <= 0.0:
+            return 1.0
+        return self.yield_multiplier * self.people_per_food / self.workforce_era_density
 
     @staticmethod
     def _pike_runoff_mm(precip_mm: float, pet: float) -> float:

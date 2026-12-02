@@ -85,7 +85,7 @@ class HydrologyStage(HydrologyFill, HydrologyRivers, GeneratorStage):
             courses = []
             inlets = []
             for coord, course in handed:
-                coord = tuple(coord)
+                coord = tuple(coord)  # noqa: PLW2901
                 if coord in land:
                     inlets.append(coord)
                     courses.append([tuple(c) for c in course])

@@ -53,7 +53,7 @@ def load_luminance(path) -> tuple[np.ndarray, np.ndarray | None]:
                 # A palette image keeps its transparency in a chunk, not a band, so
                 # `getbands()` would report no alpha and a PNG-8 stencil's transparent
                 # background would be read as its palette colour instead.
-                im = im.convert("RGBA")
+                im = im.convert("RGBA")  # type: ignore[assignment]  # noqa: PLW2901
             lum = _luminance(im, path)
             alpha = _alpha(im)
     except (FileNotFoundError, IsADirectoryError) as exc:
@@ -83,7 +83,7 @@ def _luminance(im: Image.Image, path: str) -> np.ndarray:
     if im.mode == "I":
         # 32-bit integer.  Some 16-bit TIFFs land here rather than in I;16.
         arr = np.asarray(im).astype(np.float64)
-        peak = float(arr.max()) if arr.size else 0.0
+        peak = float(np.max(arr)) if arr.size else 0.0
         if peak > 65535.0:
             raise HeightmapError(
                 f"heightmap {path!r} holds values up to {peak:.0f}, beyond the 16-bit "
@@ -115,10 +115,10 @@ def _luminance(im: Image.Image, path: str) -> np.ndarray:
                 f"heightmap {path!r} contains NaN or infinite pixels (nodata?); fill "
                 "them in before importing"
             )
-        if arr.size and (arr.min() < 0.0 or arr.max() > 1.0):
+        if arr.size and (np.min(arr) < 0.0 or np.max(arr) > 1.0):
             raise HeightmapError(
                 f"heightmap {path!r} is floating point with values outside [0, 1] "
-                f"({arr.min():.3f} to {arr.max():.3f}); rescale it before importing"
+                f"({np.min(arr):.3f} to {np.max(arr):.3f}); rescale it before importing"
             )
         return arr
 

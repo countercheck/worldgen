@@ -19,13 +19,25 @@ jobs:
           python-version: "3.13"
           cache: pip
 
-      - run: pip install -e ".[dev]" -q
+      # Constrained, unlike the test job's install. mypy reads numpy's and numba's own
+      # type information, so their versions are part of the type check. See
+      # typecheck-constraints.txt.
+      - run: pip install -e ".[dev]" -c typecheck-constraints.txt -q
 
       - name: Check code style
         run: python -m ruff check .
 
       - name: Check code formatting
         run: python -m ruff format --check .
+
+      # Errors from before these checks went in carry inline ignores, and the checks
+      # themselves flag any ignore that has stopped being needed. See the comments on
+      # `[tool.ruff.lint]`, `[tool.mypy]` and `[tool.vulture]` in pyproject.toml.
+      - name: Check types
+        run: python -m mypy
+
+      - name: Check for dead code
+        run: python -m vulture
 
   test:
     name: Tests & Coverage

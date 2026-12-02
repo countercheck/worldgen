@@ -428,6 +428,39 @@ export async function buildApp(opts: AppOptions = {}): Promise<FastifyInstance> 
 
   // ---- commands ---------------------------------------------------------
 
+  /**
+   * A commander's command as it is allowed to run, or why it is refused.
+   *
+   * Standing orders and rations go to their own formation, whatever the payload names: for
+   * anyone further off they go by rider, and the referee sets them on reading the despatch.
+   * A ration level only hunger or the referee imposes is refused outright, whatever the
+   * campaign's strictness. Anything else a commander sends must be writing.
+   */
+  const asCommander = (
+    campaign: CampaignRow,
+    commanderId: string,
+    command: Command,
+  ): { command: Command } | { error: string } => {
+    if (command.kind === 'set_standing_orders' || command.kind === 'set_discipline') {
+      const own = store.state(campaign.id).commanders.get(commanderId)?.unitId;
+      if (own === undefined) return { error: 'you have no formation to give orders to' };
+      if (command.kind === 'set_standing_orders') return { command: { ...command, unitId: own } };
+      const kinds = campaign.config.supplyKinds;
+      if (kinds[command.supply]?.disciplines[command.level]?.forcedOnly === true) {
+        return { error: `no commander puts their troops on ${command.level}` };
+      }
+      return { command: { ...command, unitId: own, cascade: true } };
+    }
+    if (command.kind !== 'send_despatch' && command.kind !== 'write_to_referee') {
+      return { error: 'a commander may only write' };
+    }
+    // The sender is who the token says they are, never who the payload claims. Trusting
+    // `from` would let anyone holding any seat write in another commander's name, which is
+    // both forgery and — since a forged report would be believed — a way to feed the
+    // enemy's commander false intelligence signed by their own subordinate.
+    return { command: { ...command, from: commanderId } };
+  };
+
   app.post('/api/campaigns/:id/commands', async (req, reply) => {
     const auth = authorise(req, reply);
     if (auth === null) return;
@@ -448,35 +481,9 @@ export async function buildApp(opts: AppOptions = {}): Promise<FastifyInstance> 
     let command = body.command;
     const isReferee = auth.role.kind === 'referee';
     if (auth.role.kind !== 'referee') {
-      if (command.kind === 'set_standing_orders') {
-        // Their own formation, whatever the payload names. Standing orders for anyone
-        // further off go by rider, and the referee sets them on reading the despatch.
-        const own = store.state(auth.campaign.id).commanders.get(auth.role.id)?.unitId;
-        if (own === undefined) {
-          return reply.code(403).send({ error: 'you have no formation to give orders to' });
-        }
-        command = { ...command, unitId: own };
-      } else if (command.kind === 'set_discipline') {
-        // The same: their own formation and those attached to it. A level only hunger or
-        // the referee imposes is refused outright, whatever the campaign's strictness.
-        const own = store.state(auth.campaign.id).commanders.get(auth.role.id)?.unitId;
-        if (own === undefined) {
-          return reply.code(403).send({ error: 'you have no formation to give orders to' });
-        }
-        const kinds = auth.campaign.config.supplyKinds;
-        if (kinds[command.supply]?.disciplines[command.level]?.forcedOnly === true) {
-          return reply.code(403).send({ error: `no commander puts their troops on ${command.level}` });
-        }
-        command = { ...command, unitId: own, cascade: true };
-      } else if (command.kind !== 'send_despatch' && command.kind !== 'write_to_referee') {
-        return reply.code(403).send({ error: 'a commander may only write' });
-      } else {
-        // The sender is who the token says they are, never who the payload claims. Trusting
-        // `from` would let anyone holding any seat write in another commander's name, which
-        // is both forgery and — since a forged report would be believed — a way to feed the
-        // enemy's commander false intelligence signed by their own subordinate.
-        command = { ...command, from: auth.role.id };
-      }
+      const own = asCommander(auth.campaign, auth.role.id, command);
+      if ('error' in own) return reply.code(403).send({ error: own.error });
+      command = own.command;
     }
 
     // Bending a rule is the referee's alone. From a commander both are ignored rather than

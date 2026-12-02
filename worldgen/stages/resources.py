@@ -268,7 +268,8 @@ class ResourceStage(GeneratorStage):
         closer than `ore_min_separation`. A deposit is worked only if its metal can reach an
         outlet — a city, or a settlement on water a boat can load at — within
         `haulage_range_land` times `ore_haul_range_mult` by bulk haulage. The size of the
-        workforce is drawn around `mine_workforce`, since one seam is not like another.
+        workforce is drawn around `mine_workforce`, since one seam is not like another, and
+        scaled to the era by `WorldConfig.workforce_scale`.
         """
         cfg = self.config
         hexes = state.hexes
@@ -324,7 +325,7 @@ class ResourceStage(GeneratorStage):
         for coord, size in zip(deposits, sizes, strict=True):
             if coord not in to_outlet or not reachable(coord):
                 continue
-            need = cfg.mine_workforce * float(size)
+            need = cfg.mine_workforce * cfg.workforce_scale() * float(size)
             done = self._work(state, coord, need, SettlementRole.MINING, "mine", worked)
             if done is not None:
                 output.append(done)
@@ -340,7 +341,8 @@ class ResourceStage(GeneratorStage):
         timber has to go to reach any city by bulk haulage — timber is bulky, and it is worth
         nothing past `haulage_range_land` for the same reason grain is. Camps are placed
         best-first, `lumber_min_separation` apart, while that worth stays above
-        `lumber_min_score`.
+        `lumber_min_score`. Each employs `lumber_people_per_wood_hex` per wooded hex, scaled
+        to the era by `WorldConfig.workforce_scale`.
         """
         cfg = self.config
         hexes = state.hexes
@@ -367,6 +369,8 @@ class ResourceStage(GeneratorStage):
                 scored.append((-worth, coord, mass))
         scored.sort()
 
+        # Only a camp that was founded holds its ground. A site that could not draw enough
+        # people leaves its woods to the next best one rather than shutting them all.
         camps: list[HexCoord] = []
         output: list[_Worked] = []
         for _, coord, mass in scored:
@@ -374,10 +378,10 @@ class ResourceStage(GeneratorStage):
                 continue
             if not reachable(coord):
                 continue
-            camps.append(coord)
-            need = mass * cfg.lumber_people_per_wood_hex
-            done = self._work(state, coord, need, SettlementRole.LUMBER, "lumber", len(camps) - 1)
+            need = mass * cfg.lumber_people_per_wood_hex * cfg.workforce_scale()
+            done = self._work(state, coord, need, SettlementRole.LUMBER, "lumber", len(camps))
             if done is not None:
+                camps.append(coord)
                 output.append(done)
         return output
 
@@ -428,10 +432,13 @@ class ResourceStage(GeneratorStage):
 
         The town next door takes them on if there is one within `resource_attach_radius` —
         a market beside a seam is a mining town, not a market with a mining village in its
-        yard. Otherwise a village is founded, as long as the food that can reach it supports
-        at least `resource_min_population`.
+        yard. Otherwise a village is founded. Either way, only if the food that can reach it
+        supports at least `resource_min_population`.
         """
         cfg = self.config
+        if round(need) < cfg.resource_min_population:
+            # No draw can bring more than was asked, so don't search for one.
+            return None
         near = [
             (distance(coord, s.coord), s.coord, s)
             for s in state.settlements
@@ -441,15 +448,15 @@ class ResourceStage(GeneratorStage):
         site = host.coord if host else coord
 
         people, senders = self._draw(state, site, need, exclude=host)
+        if people < cfg.resource_min_population:
+            # Too little food reaches it, or the era asks too few: give the people back
+            # rather than found a hamlet nobody could feed, or hand a town a mine of three.
+            for s, n in senders:
+                s.population += n
+            return None
         if host is not None:
             host.population += people
             return (host.coord, people, role)
-        if people < cfg.resource_min_population:
-            # Too little food reaches it: give the people back rather than found a hamlet
-            # nobody could feed.
-            for s, n in senders:
-                s.population += n
-            return
         self._found(state, coord, SettlementTier.VILLAGE, role, people, kind, index)
         return (coord, people, role)
 
@@ -474,9 +481,19 @@ class ResourceStage(GeneratorStage):
         if weight <= 0.0:
             return 0, sent
         want = min(need, weight * cfg.resource_draw_share)
+        # Largest remainder, so the whole people add up to `want`. Rounding each share on
+        # its own lost a small workforce spread over many senders: forty people asked of
+        # sixty settlements rounded to almost nobody.
+        senders.sort(key=lambda x: x[0].coord)
+        quotas = [want * w / weight for _, w in senders]
+        counts = [int(q) for q in quotas]
+        short = round(want) - sum(counts)
+        by_remainder = sorted(range(len(senders)), key=lambda i: (counts[i] - quotas[i], i))
+        for i in by_remainder[: max(0, short)]:
+            counts[i] += 1
         moved = 0
-        for s, w in sorted(senders, key=lambda x: x[0].coord):
-            n = min(round(want * w / weight), s.population - 1)
+        for (s, _), count in zip(senders, counts, strict=True):
+            n = min(count, s.population - 1)
             if n <= 0:
                 continue
             s.population -= n

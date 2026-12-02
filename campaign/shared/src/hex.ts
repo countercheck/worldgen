@@ -401,7 +401,7 @@ class Frontier {
  *
  * Returns the path including both endpoints, or null if the goal cannot be reached.
  */
-export function astar<T>(
+export function astar<T>( // eslint-disable-line complexity
   grid: ReadonlyMap<HexKey, T>,
   start: Hex,
   goal: Hex,

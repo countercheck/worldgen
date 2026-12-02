@@ -33,7 +33,7 @@ class ClimateStage(GeneratorStage):
             lat_temp = math.sin(row_frac * math.pi)
             # Subtract the mean of sin over [0, π] (= 2/π ≈ 0.637) so that
             # mean_temperature_c is the true map mean.
-            temp = base + (lat_temp - 2.0 / math.pi) * lat_range
+            temp = base + (lat_temp - 2.0 / math.pi) * lat_range  # type: ignore[operator]
             # A hex at the waterline gets no lapse, which is what makes the figure a real
             # temperature rather than one relative to the map's own lowest point.
             temp -= max(0.0, hx.elevation) / 1000.0 * cfg.lapse_rate_c_per_km
@@ -47,7 +47,7 @@ class ClimateStage(GeneratorStage):
             for row in range(h):
                 state.hexes[coords[col][row]].temperature = float(temp_arr[col, row])
 
-    def _compute_moisture(self, state: WorldState) -> None:
+    def _compute_moisture(self, state: WorldState) -> None:  # noqa: C901
         # The wind-and-lift sweep lives in `precipitation` because HydrologyStage needs
         # it too, and needs it *before* this stage runs: a catchment in a rain shadow
         # should raise a smaller river, not merely grow a drier biome.  Sharing the one
@@ -111,7 +111,7 @@ class ClimateStage(GeneratorStage):
         land_vals = [h.moisture for h in state.hexes.values() if h.terrain_class not in water]
         if land_vals:
             mean = sum(land_vals) / len(land_vals)
-            scale = (self.config.mean_precip_mm / mean) if mean > 0 else 0.0
+            scale = (self.config.mean_precip_mm / mean) if mean > 0 else 0.0  # type: ignore[operator]
             for h in state.hexes.values():
                 if h.terrain_class not in water:
                     h.moisture = max(0.0, h.moisture * scale + self.config.base_precip_mm)
@@ -135,7 +135,7 @@ class ClimateStage(GeneratorStage):
                         # old normalised 1.0 would have allowed.
                         h.moisture = (
                             h.moisture
-                            + self.config.moisture_bleed_strength
+                            + self.config.moisture_bleed_strength  # type: ignore[operator]
                             * self.config.mean_precip_mm
                             * additions[coord]
                         )
@@ -147,7 +147,7 @@ class ClimateStage(GeneratorStage):
         # would read as the driest hexes on the map wherever moisture is drawn or scored.
         for h in state.hexes.values():
             if h.terrain_class in water:
-                h.moisture = self.config.mean_precip_mm
+                h.moisture = self.config.mean_precip_mm  # type: ignore[assignment]
 
         # Then say when it falls. The year's rain is what the pattern above decides; the
         # region's climate decides how it divides between the four seasons, and every hex
@@ -155,7 +155,7 @@ class ClimateStage(GeneratorStage):
         # which months. Last, so the four seasons always sum to the year.
         shares = self.config.season_shares
         for h in state.hexes.values():
-            h.season_precip_mm = season_split(h.moisture, shares)
+            h.season_precip_mm = season_split(h.moisture, shares)  # type: ignore[arg-type]
 
 
 def _near_rivers(state: WorldState) -> dict[HexCoord, list[tuple[float, float]]]:

@@ -108,7 +108,7 @@ def check_size(config: WorldConfig, max_size: int) -> None:
             raise ValueError(f"{side} must be between 1 and {max_size} hexes, got {value}")
 
 
-def make_handler(
+def make_handler(  # noqa: C901
     store: JobStore,
     presets_dir: Path,
     password: str | None = None,
@@ -164,7 +164,7 @@ def make_handler(
             if url.path == "/health":
                 return self._json({"ok": True})
             if not self._authorised():
-                return
+                return None
             query = {k: v[-1] for k, v in parse_qs(url.query).items()}
             if url.path == "/api/schema":
                 return self._json(
@@ -183,7 +183,7 @@ def make_handler(
 
         def do_POST(self):
             if not self._authorised():
-                return
+                return None
             url = urlparse(self.path)
             length = int(self.headers.get("Content-Length") or 0)
             raw = self.rfile.read(length)

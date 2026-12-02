@@ -267,7 +267,7 @@ function file(s: CampaignState, commanderId: string, logged: UnitReport): Campai
  * campaign that cannot be opened, which is a far worse failure than an event that turns
  * out to be a no-op.
  */
-export function reduce(state: CampaignState, event: LoggedEvent): CampaignState {
+export function reduce(state: CampaignState, event: LoggedEvent): CampaignState { // eslint-disable-line complexity
   const s: CampaignState = { ...state, nextSeq: Math.max(state.nextSeq, event.seq + 1) };
   const p = event.payload;
 

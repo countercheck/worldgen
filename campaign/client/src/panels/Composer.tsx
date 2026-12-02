@@ -41,7 +41,7 @@ export interface Draft {
   readonly from?: string;
 }
 
-export function Composer({
+export function Composer({ // eslint-disable-line complexity
   correspondents,
   factionName,
   toReferee = false,

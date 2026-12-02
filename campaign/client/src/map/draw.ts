@@ -254,7 +254,7 @@ export function worldExtent(world: World, size: number): {
 }
 
 /** Paint the terrain, roads and rivers. Slow, and only redone when the world changes. */
-export function drawTerrain(
+export function drawTerrain( // eslint-disable-line complexity
   ctx: CanvasRenderingContext2D,
   world: World,
   view: View,
@@ -889,7 +889,7 @@ function drawForaged(
 }
 
 /** Everything that follows the cursor. Redrawn every frame; must stay cheap. */
-export function drawOverlay(
+export function drawOverlay( // eslint-disable-line complexity
   ctx: CanvasRenderingContext2D,
   view: View,
   opts: {

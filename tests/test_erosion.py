@@ -348,7 +348,7 @@ def test_what_reaches_the_sea_fans_out_below_the_waterline():
 def test_the_load_is_conserved():
     """Laid on land, laid at sea, or recorded as gone to the deep: nothing else."""
     arr, discharge, meander, state = _valley()
-    before, deposition, _, _, load, cfg, state = _bring(arr, discharge, meander, state)
+    before, deposition, _, _, load, cfg, state = _bring(arr, discharge, meander, state)  # noqa: RUF059
     span = cfg.max_elevation_m + cfg.seabed_depth_m
     deep = state.metadata["inlet_sediment_to_deep_m_km2"] / span
     assert deposition.sum() + deep == pytest.approx(load, rel=1e-4)
@@ -380,6 +380,6 @@ def test_a_hollow_on_the_course_is_crossed_and_left_as_it_was():
     """No reach in a hollow: filled to its spill, one flooded 800 km2 around it."""
     arr, discharge, meander, state = _valley()
     arr[10:13, 3:8] -= 0.05  # a basin across the valley
-    before, deposition, reaches, sea, _, _, _ = _bring(arr, discharge, meander, state)
+    before, deposition, reaches, sea, _, _, _ = _bring(arr, discharge, meander, state)  # noqa: RUF059
     assert sea is not None
     assert not any(10 <= i < 13 and 3 <= j < 8 for i, j in reaches)

@@ -29,9 +29,9 @@ try:
 
     _jit = _numba.njit
 except ImportError:  # numba optional — fall back to pure Python
-    _numba = None  # type: ignore[assignment]
+    _numba = None  # type: ignore[assignment, unused-ignore]
 
-    def _jit(fn):  # type: ignore[misc]
+    def _jit(fn):  # type: ignore[misc, unused-ignore]
         return fn
 
 
@@ -757,7 +757,7 @@ def _widen_valleys(
     queue: deque = deque()
 
     for i, j in channels:
-        i, j = int(i), int(j)
+        i, j = int(i), int(j)  # noqa: PLW2901
         reach = min(width_max * (flow[i, j] / reference_km2) ** width_exponent, width_max)
         if reach < 1.0:
             continue
@@ -946,7 +946,7 @@ class ErosionStage(GeneratorStage):
         state.metadata["inlet_sediment_to_deep_m_km2"] = round(to_deep * span, 3)
         state.metadata["inlet_sediment_off_map_m_km2"] = round(off_map * span, 3)
 
-    def run(self, state: WorldState) -> WorldState:
+    def run(self, state: WorldState) -> WorldState:  # noqa: C901
         cfg = self.config
         w, h = state.width, state.height
 
@@ -991,7 +991,7 @@ class ErosionStage(GeneratorStage):
             # Per *land* hex, not per map hex: droplets are seeded on land, so a map that
             # is mostly ocean should not have its weather spread thinner over what land it
             # has.
-            n_iter = max(1, int(round(cfg.erosion_droplets_per_hex * n_land)))
+            n_iter = max(1, int(round(cfg.erosion_droplets_per_hex * n_land)))  # noqa: RUF046
             affinity_interval = cfg.erosion_affinity_update_interval
 
             # Channel affinity: starts uniform, biases later particles toward established channels

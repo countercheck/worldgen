@@ -53,7 +53,7 @@ function SupplyBars({ unit, cfg }: { unit: Unit; cfg: CampaignConfig }) {
   );
 }
 
-export function UnitPanel({
+export function UnitPanel({ // eslint-disable-line complexity
   unit,
   name,
   factionName,

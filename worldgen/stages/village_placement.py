@@ -18,7 +18,7 @@ _RESISTANT = {
 
 
 class VillagePlacementStage(GeneratorStage):
-    def run(self, state: WorldState) -> WorldState:
+    def run(self, state: WorldState) -> WorldState:  # noqa: C901
         rivers = river_index(state, self.config)
         hexes = state.hexes
         cfg = self.config
@@ -93,7 +93,7 @@ class VillagePlacementStage(GeneratorStage):
             if all(distance(coord, c) >= 3 for c in placed_coords):
                 pop = int(self.rng.integers(100, 1_001))
                 role = _assign_role(coord, hx, hexes, self.config, rivers)
-                name = f"{hx.biome.name.lower()}_village_{village_idx}"
+                name = f"{hx.biome.name.lower()}_village_{village_idx}"  # type: ignore[union-attr]
                 s = Settlement(
                     coord=coord,
                     tier=SettlementTier.VILLAGE,

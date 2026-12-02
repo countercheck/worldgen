@@ -148,7 +148,7 @@ class Rivers:
         )
 
 
-def river_index(state, cfg) -> Rivers:
+def river_index(state, cfg) -> Rivers:  # noqa: C901
     """Read *state*'s river sides and corners into a `Rivers`."""
     gradient = side_gradients(state)
     runoff = cfg.seasonal_runoff_mm()

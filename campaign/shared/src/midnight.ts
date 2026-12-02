@@ -148,16 +148,28 @@ export interface FeedOptions {
   readonly only?: ReadonlySet<string>;
 }
 
-/** A day of food for every formation due one, and what it does to the country. */
-export function midnight(
-  world: World,
-  cfg: MidnightConfig,
-  s: CampaignState,
-  opts: FeedOptions = {},
-): Midnight {
-  const kinds = Object.values(cfg.supplyKinds).filter((k) => byDay(k) > 0);
-  const { day, only } = opts;
-  const units = [...s.units.values()]
+type Tier = 'surplus' | 'reserve';
+
+/** What one hex holds for foragers tonight, and what it holds when whole. */
+interface HexTiers {
+  readonly surplus: number;
+  readonly reserve: number;
+  readonly whole: number;
+  readonly state: number;
+}
+
+/** Who is foraging where, how much each wants, and what each hex in reach holds. */
+interface ForageField {
+  readonly reach: ReadonlyMap<string, readonly HexKey[]>;
+  readonly need: ReadonlyMap<string, number>;
+  readonly tiers: ReadonlyMap<HexKey, HexTiers>;
+}
+
+const byKey = <V>([a]: [HexKey, V], [b]: [HexKey, V]): number => (a < b ? -1 : 1);
+
+/** Formations due a day of food: not patrols, among those asked for, not yet fed for it. */
+function dueToEat(s: CampaignState, { day, only }: FeedOptions): Unit[] {
+  return [...s.units.values()]
     .filter(
       (u) =>
         !isPatrol(u) &&
@@ -165,17 +177,23 @@ export function midnight(
         (day === undefined || (u.fedDay ?? -Infinity) < day),
     )
     .sort(byId);
+}
 
-  // ---- what each hex has -----------------------------------------------------------
-  // Only the hex's own food can be found.
+/** The ground every forager reaches, and what is on it. Only the hex's own food is found. */
+function forageField(
+  world: World,
+  cfg: MidnightConfig,
+  s: CampaignState,
+  kinds: readonly SupplyKind[],
+  units: readonly Unit[],
+): ForageField {
   const reach = new Map<string, HexKey[]>();
   const need = new Map<string, number>();
-  const tiers = new Map<HexKey, { surplus: number; reserve: number; whole: number; state: number }>();
+  const tiers = new Map<HexKey, HexTiers>();
+  const foraged = kinds.filter((k) => k.forage?.from === HEX_FOOD);
   for (const u of units) {
     const hexes = forageHexes(world, cfg, u).filter((k) => world.hexes.has(k));
-    const want = kinds
-      .filter((k) => k.forage?.from === HEX_FOOD)
-      .reduce((sum, k) => sum + dayNeed(k, u), 0);
+    const want = foraged.reduce((sum, k) => sum + dayNeed(k, u), 0);
     if (hexes.length === 0 || want <= 0) continue;
     reach.set(u.id, hexes);
     need.set(u.id, want);
@@ -191,146 +209,216 @@ export function midnight(
       });
     }
   }
+  return { reach, need, tiers };
+}
 
-  /**
-   * One round of foraging from one tier, and what each formation came back with.
-   *
-   * Parties go where the food is: a formation asks each hex in its reach in proportion to
-   * what that hex holds, not evenly, or a division beside barren ground would ask it for
-   * bread while the farms next door went untouched. A hex asked for more than it has gives
-   * what it has, shared by what each formation asked.
-   */
-  const round = (
-    tier: 'surplus' | 'reserve',
-    wants: ReadonlyMap<string, number>,
-  ): { got: Map<string, number>; taken: Map<HexKey, number> } => {
-    const asks = new Map<HexKey, Map<string, number>>();
-    for (const [unitId, want] of wants) {
-      // Fed to within rounding: asking the growers for a billionth would mark their hex.
-      if (want <= 1e-6) continue;
-      const hexes = reach.get(unitId)!;
-      const total = hexes.reduce((a, k) => a + tiers.get(k)![tier], 0);
-      if (total <= 0) continue;
-      for (const k of hexes) {
-        const has = tiers.get(k)![tier];
-        if (has <= 0) continue;
-        const row = asks.get(k) ?? new Map<string, number>();
-        row.set(unitId, (want * has) / total);
-        asks.set(k, row);
-      }
+/**
+ * One round of foraging from one tier, and what each formation came back with.
+ *
+ * Parties go where the food is: a formation asks each hex in its reach in proportion to
+ * what that hex holds, not evenly, or a division beside barren ground would ask it for
+ * bread while the farms next door went untouched. A hex asked for more than it has gives
+ * what it has, shared by what each formation asked.
+ */
+function forageRound(
+  field: ForageField,
+  tier: Tier,
+  wants: ReadonlyMap<string, number>,
+): { got: Map<string, number>; taken: Map<HexKey, number> } {
+  const asks = new Map<HexKey, Map<string, number>>();
+  for (const [unitId, want] of wants) {
+    // Fed to within rounding: asking the growers for a billionth would mark their hex.
+    if (want <= 1e-6) continue;
+    const hexes = field.reach.get(unitId)!;
+    const total = hexes.reduce((a, k) => a + field.tiers.get(k)![tier], 0);
+    if (total <= 0) continue;
+    for (const k of hexes) {
+      const has = field.tiers.get(k)![tier];
+      if (has <= 0) continue;
+      const row = asks.get(k) ?? new Map<string, number>();
+      row.set(unitId, (want * has) / total);
+      asks.set(k, row);
     }
-    const got = new Map<string, number>();
-    const taken = new Map<HexKey, number>();
-    for (const [k, row] of [...asks].sort(([a], [b]) => (a < b ? -1 : 1))) {
-      const asked = [...row.values()].reduce((a, b) => a + b, 0);
-      const gives = Math.min(asked, tiers.get(k)![tier]);
-      taken.set(k, gives);
-      for (const [unitId, a] of row) got.set(unitId, (got.get(unitId) ?? 0) + (gives * a) / asked);
-    }
-    return { got, taken };
-  };
+  }
+  const got = new Map<string, number>();
+  const taken = new Map<HexKey, number>();
+  for (const [k, row] of [...asks].sort(byKey)) {
+    const asked = [...row.values()].reduce((a, b) => a + b, 0);
+    const gives = Math.min(asked, field.tiers.get(k)![tier]);
+    taken.set(k, gives);
+    for (const [unitId, a] of row) got.set(unitId, (got.get(unitId) ?? 0) + (gives * a) / asked);
+  }
+  return { got, taken };
+}
 
+/** What each formation found on the land, and what is left of each hex it took reserve from. */
+function forage(field: ForageField): { found: Map<string, number>; drawn: StockDrawn[] } {
   // The surplus first, which harms nobody; then, for what is still wanted, the growers'.
-  const first = round('surplus', need);
-  const stillWanted = new Map([...need].map(([id, n]) => [id, n - (first.got.get(id) ?? 0)]));
-  const second = round('reserve', stillWanted);
+  const first = forageRound(field, 'surplus', field.need);
+  const stillWanted = new Map(
+    [...field.need].map(([id, n]) => [id, n - (first.got.get(id) ?? 0)]),
+  );
+  const second = forageRound(field, 'reserve', stillWanted);
 
   const found = new Map<string, number>();
-  for (const id of need.keys()) {
+  for (const id of field.need.keys()) {
     found.set(id, (first.got.get(id) ?? 0) + (second.got.get(id) ?? 0));
   }
   const drawn: StockDrawn[] = [];
-  for (const [k, fromReserve] of [...second.taken].sort(([a], [b]) => (a < b ? -1 : 1))) {
-    const t = tiers.get(k)!;
+  for (const [k, fromReserve] of [...second.taken].sort(byKey)) {
+    const t = field.tiers.get(k)!;
     if (fromReserve > 0 && t.whole > 0) {
       drawn.push({ hex: k, state: Math.max(0, t.state - fromReserve / t.whole) });
     }
   }
+  return { found, drawn };
+}
 
-  // ---- each formation's day -----------------------------------------------------------
+/** One kind's share of a formation's day. */
+interface KindDay {
+  readonly fromLand: number;
+  readonly fromPool: number;
+  readonly unmet: number;
+  readonly level: string | undefined;
+  readonly forcedChange: LevelForced | null;
+  readonly low: SupplyLow | null;
+}
+
+/**
+ * The empty rule. A kind that forces a level when it runs out does so the night the
+ * formation could not be fed in full, and lifts it the first night it can be.
+ */
+function emptyRule(
+  kind: SupplyKind,
+  u: Unit,
+  unmet: number,
+): { level: string | undefined; change: LevelForced | null } {
+  const level = u.disciplines[kind.id];
+  if (kind.onEmpty.kind !== 'force_discipline' || byDay(kind) <= 0) return { level, change: null };
+  const forced = u.forcedFrom !== undefined && Object.hasOwn(u.forcedFrom, kind.id);
+  if (unmet > 1e-9 && !forced) {
+    const rule = kind.onEmpty.level;
+    return { level: rule, change: { unitId: u.id, supply: kind.id, level: rule, forced: true } };
+  }
+  if (unmet <= 1e-9 && forced) {
+    const back = intendedLevel(kind, u) ?? null;
+    return {
+      level: back ?? undefined,
+      change: { unitId: u.id, supply: kind.id, level: back, forced: false },
+    };
+  }
+  return { level, change: null };
+}
+
+/** What a kind comes to for a formation today, with `land` the forage it has left to share. */
+function kindDay(kind: SupplyKind, u: Unit, land: number): KindDay {
+  const need = dayNeed(kind, u);
+  const fromLand = kind.forage?.from === HEX_FOOD ? Math.min(need, land) : 0;
+  const pool = u.supplies[kind.id] ?? 0;
+  const fromPool = Math.min(pool, need - fromLand);
+  const unmet = need - fromLand - fromPool;
+  const { level, change } = emptyRule(kind, u, unmet);
+
+  let low: SupplyLow | null = null;
+  if (kind.lowAt !== undefined) {
+    const before = remaining(kind, pool, mouths(u), level);
+    const after = remaining(kind, pool - fromPool, mouths(u), level);
+    if (before >= kind.lowAt && after < kind.lowAt) {
+      low = { unitId: u.id, kind: kind.id, remaining: after };
+    }
+  }
+  return { fromLand, fromPool, unmet, level, forcedChange: change, low };
+}
+
+/**
+ * Morale climbs to the ceiling and never past it, nor back down to it; it falls to zero and
+ * no further. Fatigue stays inside the table.
+ */
+function clampChanges(
+  cfg: MidnightConfig,
+  u: Unit,
+  moraleChange: number,
+  fatigueChange: number,
+): { morale: number; fatigue: number } {
+  const ceiling = maxMorale(u, cfg.maxMorale);
+  const morale =
+    moraleChange > 0
+      ? Math.max(0, Math.min(moraleChange, ceiling - u.morale))
+      : Math.max(moraleChange, -u.morale);
+  const fatigue = Math.max(-u.fatigue, Math.min(fatigueChange, 100 - u.fatigue));
+  return { morale, fatigue };
+}
+
+/** One formation's day: what it ate, and the levels and warnings that came of it. */
+function formationDay(
+  cfg: MidnightConfig,
+  kinds: readonly SupplyKind[],
+  u: Unit,
+  found: number,
+  day: number | undefined,
+): { supplied: DaySupplied | null; low: SupplyLow[]; levels: LevelForced[] } {
+  const used: Record<string, number> = {};
+  const foraged: Record<string, number> = {};
+  const short: Record<string, number> = {};
+  const low: SupplyLow[] = [];
+  const levels: LevelForced[] = [];
+  let moraleChange = 0;
+  let fatigueChange = 0;
+
+  // A formation's forage is shared across its foraged kinds by need, in the order they are
+  // registered. With food the only one, that is all of it.
+  let land = found;
+  for (const kind of kinds) {
+    const k = kindDay(kind, u, land);
+    land -= k.fromLand;
+    if (k.fromLand > 0) foraged[kind.id] = k.fromLand;
+    if (k.fromPool > 0) used[kind.id] = k.fromPool;
+    if (k.unmet > 1e-9) short[kind.id] = k.unmet;
+    if (k.forcedChange !== null) levels.push(k.forcedChange);
+    if (k.low !== null) low.push(k.low);
+    const d = disciplineOf(kind, k.level);
+    moraleChange += d.moralePerDay;
+    fatigueChange += d.fatiguePerDay;
+  }
+
+  const { morale, fatigue } = clampChanges(cfg, u, moraleChange, fatigueChange);
+  // A day with nothing in it is still written down when it marks the formation fed, or it
+  // would eat again at midnight.
+  const empty = [used, foraged, short].every((r) => Object.keys(r).length === 0);
+  if (day === undefined && empty && morale === 0 && fatigue === 0) {
+    return { supplied: null, low, levels };
+  }
+  const supplied: DaySupplied = {
+    unitId: u.id,
+    ...(day === undefined ? {} : { day }),
+    used,
+    foraged,
+    short,
+    moraleChange: morale,
+    fatigueChange: fatigue,
+  };
+  return { supplied, low, levels };
+}
+
+/** A day of food for every formation due one, and what it does to the country. */
+export function midnight(
+  world: World,
+  cfg: MidnightConfig,
+  s: CampaignState,
+  opts: FeedOptions = {},
+): Midnight {
+  const kinds = Object.values(cfg.supplyKinds).filter((k) => byDay(k) > 0);
+  const units = dueToEat(s, opts);
+  const { found, drawn } = forage(forageField(world, cfg, s, kinds, units));
+
   const supplied: DaySupplied[] = [];
   const low: SupplyLow[] = [];
   const levels: LevelForced[] = [];
   for (const u of units) {
-    const used: Record<string, number> = {};
-    const foraged: Record<string, number> = {};
-    const short: Record<string, number> = {};
-    let moraleChange = 0;
-    let fatigueChange = 0;
-
-    // A formation's forage is shared across its foraged kinds by need, in the order they
-    // are registered. With food the only one, that is all of it.
-    let land = found.get(u.id) ?? 0;
-    for (const kind of kinds) {
-      const need = dayNeed(kind, u);
-      const fromLand = kind.forage?.from === HEX_FOOD ? Math.min(need, land) : 0;
-      land -= fromLand;
-      const pool = u.supplies[kind.id] ?? 0;
-      const fromPool = Math.min(pool, need - fromLand);
-      if (fromLand > 0) foraged[kind.id] = fromLand;
-      if (fromPool > 0) used[kind.id] = fromPool;
-      const unmet = need - fromLand - fromPool;
-      if (unmet > 1e-9) short[kind.id] = unmet;
-
-      // The empty rule. A kind that forces a level when it runs out does so the night the
-      // formation could not be fed in full, and lifts it the first night it can be.
-      const rule = kind.onEmpty.kind === 'force_discipline' ? kind.onEmpty.level : null;
-      const forced = u.forcedFrom !== undefined && Object.hasOwn(u.forcedFrom, kind.id);
-      let level = u.disciplines[kind.id];
-      if (rule !== null && byDay(kind) > 0) {
-        if (unmet > 1e-9 && !forced) {
-          levels.push({ unitId: u.id, supply: kind.id, level: rule, forced: true });
-          level = rule;
-        } else if (unmet <= 1e-9 && forced) {
-          const back = intendedLevel(kind, u) ?? null;
-          levels.push({ unitId: u.id, supply: kind.id, level: back, forced: false });
-          level = back ?? undefined;
-        }
-      }
-      const d = disciplineOf(kind, level);
-      moraleChange += d.moralePerDay;
-      fatigueChange += d.fatiguePerDay;
-
-      if (kind.lowAt !== undefined) {
-        const before = remaining(kind, pool, mouths(u), level);
-        const after = remaining(kind, pool - fromPool, mouths(u), level);
-        if (before >= kind.lowAt && after < kind.lowAt) {
-          low.push({ unitId: u.id, kind: kind.id, remaining: after });
-        }
-      }
-    }
-
-    // Morale climbs to the ceiling and never past it, nor back down to it; it falls to zero
-    // and no further. Fatigue stays inside the table.
-    const ceiling = maxMorale(u, cfg.maxMorale);
-    const morale =
-      moraleChange > 0
-        ? Math.max(0, Math.min(moraleChange, ceiling - u.morale))
-        : Math.max(moraleChange, -u.morale);
-    const fatigue = Math.max(-u.fatigue, Math.min(fatigueChange, 100 - u.fatigue));
-
-    // A day with nothing in it is still written down when it marks the formation fed, or it
-    // would eat again at midnight.
-    if (
-      day === undefined &&
-      Object.keys(used).length === 0 &&
-      Object.keys(foraged).length === 0 &&
-      Object.keys(short).length === 0 &&
-      morale === 0 &&
-      fatigue === 0
-    ) {
-      continue;
-    }
-    supplied.push({
-      unitId: u.id,
-      ...(day === undefined ? {} : { day }),
-      used,
-      foraged,
-      short,
-      moraleChange: morale,
-      fatigueChange: fatigue,
-    });
+    const d = formationDay(cfg, kinds, u, found.get(u.id) ?? 0, opts.day);
+    if (d.supplied !== null) supplied.push(d.supplied);
+    low.push(...d.low);
+    levels.push(...d.levels);
   }
-
   return { supplied, drawn, low, levels };
 }

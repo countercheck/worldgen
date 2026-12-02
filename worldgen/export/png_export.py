@@ -484,7 +484,7 @@ def _draw_legend(
         )
 
 
-def render(ws: WorldState, config: PNGConfig | None = None) -> Image.Image:
+def render(ws: WorldState, config: PNGConfig | None = None) -> Image.Image:  # noqa: C901
     """Render WorldState as a PIL Image."""
     if config is None:
         config = PNGConfig()
@@ -616,7 +616,7 @@ def render(ws: WorldState, config: PNGConfig | None = None) -> Image.Image:
     if "rivers" in layers:
         # Every casing first, then every line, so that where two rivers run close
         # together one river's casing cannot paint over the other's line.
-        bands = []
+        bands = []  # type: ignore[assignment]
         for river in ws.rivers:
             # Banded by per-hex flow, so a river grows downstream instead of being drawn
             # at one width taken from its mouth.
@@ -632,13 +632,13 @@ def render(ws: WorldState, config: PNGConfig | None = None) -> Image.Image:
                 for corner in run:
                     px, py = corner_to_pixel(corner, size)
                     pts.append((int(px + ox), int(py + oy)))
-                bands.append((pts, max(1, round(sw * line_scale))))
+                bands.append((pts, max(1, round(sw * line_scale))))  # type: ignore[attr-defined]
         outline = config.feature_outline * line_scale
         if outline > 0.0:
-            for pts, lw in bands:
-                draw.line(pts, fill=_RIVER_CASING, width=lw + max(1, round(2.0 * outline)))
-        for pts, lw in bands:
-            draw.line(pts, fill=_RIVER_COLOR, width=lw)
+            for pts, lw in bands:  # type: ignore[misc]
+                draw.line(pts, fill=_RIVER_CASING, width=lw + max(1, round(2.0 * outline)))  # type: ignore[has-type]
+        for pts, lw in bands:  # type: ignore[misc]
+            draw.line(pts, fill=_RIVER_COLOR, width=lw)  # type: ignore[has-type]
 
     if "roads" in layers:
         # One tier per edge and runs split at junctions, so a shared trunk is drawn

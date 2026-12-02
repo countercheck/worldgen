@@ -1,10 +1,11 @@
 /**
  * The generated world, as the campaign layer sees it.
  *
- * This parses `world.json` from `worldgen`'s `WorldState.to_dict()` — schema 1.8 at the
- * time of writing. The world is strictly read-only here: nothing in the campaign layer
- * ever writes a hex back. Play state lives entirely separately, which is what lets a
- * world stay the reproducible artefact the generator promises.
+ * This parses `world.json` from `worldgen`'s `WorldState.to_dict()`, at the schema
+ * versions in `SUPPORTED_SCHEMA_VERSIONS` below. The world is strictly read-only here:
+ * nothing in the campaign layer ever writes a hex back. Play state lives entirely
+ * separately, which is what lets a world stay the reproducible artefact the generator
+ * promises.
  *
  * The parser validates rather than casts. A `world.json` arrives over an upload endpoint
  * from whoever is refereeing, so it is untrusted input, and a missing field surfacing as
@@ -333,7 +334,7 @@ export function projectWorld(raw: unknown): unknown {
 }
 
 /** Parse a `world.json` document. Throws `WorldParseError` on anything malformed. */
-export function parseWorld(raw: unknown): World {
+export function parseWorld(raw: unknown): World { // eslint-disable-line complexity
   if (typeof raw !== 'object' || raw === null) fail('world.json: expected an object');
   const d = raw as Record<string, unknown>;
 

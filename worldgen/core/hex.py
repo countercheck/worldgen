@@ -229,7 +229,7 @@ class SettlementRole(Enum):
     BRIDGE = "bridge"
     PORTAGE = "portage"
     CARAVANSARY = "caravansary"
-    PASS = "pass"
+    PASS = "pass"  # noqa: S105
     CROSSROADS = "crossroads"
 
 

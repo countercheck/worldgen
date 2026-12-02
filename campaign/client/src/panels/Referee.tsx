@@ -137,7 +137,7 @@ export function DecisionQueue({
  * different and typing that would be agreeing a schema for what is essentially a caption
  * — so this reads the few keys it knows about and says nothing about the rest.
  */
-function Context({ decision }: { decision: PendingDecision }) {
+function Context({ decision }: { decision: PendingDecision }) { // eslint-disable-line complexity
   const c = decision.context as {
     contacts?: readonly { coord: { q: number; r: number }; intelLevel: number }[];
     destination?: { q: number; r: number };

@@ -18,7 +18,7 @@ def _is_level(hx, cfg) -> bool:
 
 
 class BiomeStage(GeneratorStage):
-    def run(self, state: WorldState) -> WorldState:
+    def run(self, state: WorldState) -> WorldState:  # noqa: C901
         treeline_temp = self.config.biome_treeline_temp_c
         snowline_temp = self.config.biome_snowline_temp_c
         cold_temp = self.config.biome_cold_temp_c

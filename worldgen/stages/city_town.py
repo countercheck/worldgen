@@ -44,7 +44,7 @@ def _assign_role(coord, hx, hexes, cfg, rivers) -> SettlementRole:
 
 
 class CityTownStage(GeneratorStage):
-    def run(self, state: WorldState) -> WorldState:
+    def run(self, state: WorldState) -> WorldState:  # noqa: C901
         rivers = river_index(state, self.config)
         hexes = state.hexes
         cfg = self.config
@@ -88,7 +88,7 @@ class CityTownStage(GeneratorStage):
             if all(distance(coord, c) >= cfg.city_min_separation for c in city_coords):
                 pop = int(self.rng.integers(10_000, 50_001))
                 role = _assign_role(coord, hx, hexes, self.config, rivers)
-                name = f"{hx.biome.name.lower()}_city_{city_idx}"
+                name = f"{hx.biome.name.lower()}_city_{city_idx}"  # type: ignore[union-attr]
                 s = Settlement(
                     coord=coord,
                     tier=SettlementTier.CITY,
@@ -133,7 +133,7 @@ class CityTownStage(GeneratorStage):
             if all(distance(coord, c) >= cfg.town_min_separation for c in town_coords):
                 pop = int(self.rng.integers(1_000, 10_001))
                 role = _assign_role(coord, hx, hexes, self.config, rivers)
-                name = f"{hx.biome.name.lower()}_town_{town_idx}"
+                name = f"{hx.biome.name.lower()}_town_{town_idx}"  # type: ignore[union-attr]
                 s = Settlement(
                     coord=coord,
                     tier=SettlementTier.TOWN,

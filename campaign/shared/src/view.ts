@@ -466,7 +466,7 @@ export function exportFor(input: ViewInput, role: Role): unknown {
  * the kind that ships quietly, so the properties are asserted at the boundary as well as
  * in a test.
  */
-export function assertMasked(view: ClientView, cfg: CampaignConfig = DEFAULT_CONFIG): void {
+export function assertMasked(view: ClientView, cfg: CampaignConfig = DEFAULT_CONFIG): void { // eslint-disable-line complexity
   if (view.role === 'referee') return;
 
   const faction = view.commander?.faction ?? null;

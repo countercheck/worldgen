@@ -30,7 +30,7 @@ import { copy, prettify, prettyOrDash } from '../copy.js';
 
 import { Field, Row, Section } from './parts.js';
 
-export function HexPanel({
+export function HexPanel({ // eslint-disable-line complexity
   world,
   hex,
   coord,

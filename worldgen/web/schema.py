@@ -64,7 +64,7 @@ def _kind(annotation: Any) -> tuple[str, bool]:
         nullable = len(args) < len(get_args(annotation))
         annotation = args[0]
     if get_origin(annotation) is tuple:
-        args = get_args(annotation)
+        args = get_args(annotation)  # type: ignore[assignment]
         if len(args) == 2 and args[1] is Ellipsis:
             return "list", nullable
         return "numbers", nullable

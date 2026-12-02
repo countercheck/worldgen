@@ -26,9 +26,9 @@ from pathlib import Path
 # Repository root first, so a worktree hashes its own `worldgen/`, not the editable install's.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-import numpy as np  # noqa: E402
+import numpy as np
 
-from tests.worlds import build_pipeline  # noqa: E402
+from tests.worlds import build_pipeline
 
 _CHOKE = {
     "model": "organic",

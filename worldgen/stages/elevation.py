@@ -73,7 +73,7 @@ def noise_field(cfg, rng, w: int, h: int) -> tuple[np.ndarray, OpenSimplex]:
     # middle of the range: the edge came out around 0.46–0.59 against a 0.45 sea level, so
     # whether the sea reached the border at all was a coin flip per seed, and on a map
     # where it did not every drop of water was trapped inland.
-    lo, hi = arr.min(), arr.max()
+    lo, hi = np.min(arr), np.max(arr)
     if hi > lo:
         arr = (arr - lo) / (hi - lo)
 

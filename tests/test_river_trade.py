@@ -87,7 +87,7 @@ def test_river_trade_runs_downstream_along_the_water_to_the_coast(before):
     seats = {s.coord for s in state.settlements}
 
     for oq, or_, dq, dr, people, path in flows:
-        path = [tuple(h) for h in path]
+        path = [tuple(h) for h in path]  # noqa: PLW2901
         origin, dest = (oq, or_), (dq, dr)
         assert people > 0.0
         assert path[0] == origin and path[-1] == dest

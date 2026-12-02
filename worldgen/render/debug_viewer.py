@@ -171,7 +171,7 @@ def _with_fog(get_color):
     return coloured
 
 
-def _color_getter(attribute: str):
+def _color_getter(attribute: str):  # noqa: C901
     """Returns (get_color, settlement_overlay, road_overlay) for an attribute name."""
     if attribute == "biome":
         return _get_color_biome, False, False
@@ -461,9 +461,9 @@ def render_svg(state: WorldState, attribute: str, hex_size: float = 20) -> str:
         for tier, leg in road_polylines(state.road_edges, state.hexes):
             style = _ROAD_STYLE[tier]
             da = f' stroke-dasharray="{style["dasharray"]}"' if "dasharray" in style else ""
-            pts = [(px + ox, py + oy) for px, py in (axial_to_pixel(c, hex_size) for c in leg)]
+            pts = [(px + ox, py + oy) for px, py in (axial_to_pixel(c, hex_size) for c in leg)]  # type: ignore[assignment]
             out.append(
-                f'    <polyline points="{_points_str(pts)}" fill="none"'
+                f'    <polyline points="{_points_str(pts)}" fill="none"'  # type: ignore[arg-type]
                 f' stroke="{style["stroke"]}" stroke-width="{style["stroke-width"]}"'
                 f' stroke-linecap="round" stroke-linejoin="round"{da}/>'
             )
@@ -478,12 +478,12 @@ def render_svg(state: WorldState, attribute: str, hex_size: float = 20) -> str:
                     dx, dy = (1.0 if mx > gx else -1.0), 0.0
                 else:
                     dx, dy = 0.0, (1.0 if my > gy else -1.0)
-                s = 0.5 * hex_size
+                s = 0.5 * hex_size  # type: ignore[assignment]
                 cx, cy = gx + ox, gy + oy
                 tri = [
-                    (cx + dx * s, cy + dy * s),
-                    (cx - dx * 0.6 * s - dy * 0.8 * s, cy - dy * 0.6 * s + dx * 0.8 * s),
-                    (cx - dx * 0.6 * s + dy * 0.8 * s, cy - dy * 0.6 * s - dx * 0.8 * s),
+                    (cx + dx * s, cy + dy * s),  # type: ignore[operator]
+                    (cx - dx * 0.6 * s - dy * 0.8 * s, cy - dy * 0.6 * s + dx * 0.8 * s),  # type: ignore[operator]
+                    (cx - dx * 0.6 * s + dy * 0.8 * s, cy - dy * 0.6 * s - dx * 0.8 * s),  # type: ignore[operator]
                 ]
                 fill = "#6e3418" if g.kind == "land" else "#1b3a5c"
                 out.append(

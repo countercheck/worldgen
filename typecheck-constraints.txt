@@ -1,0 +1,14 @@
+# The numpy and numba that mypy checks against. Used only by CI's lint job, with
+# `pip install -c typecheck-constraints.txt`.
+#
+# Both libraries ship their own type information, so mypy's verdict depends on their
+# versions as well as on mypy's own. Unpinned, CI typed the code against whatever
+# had just been released. numpy 2.5 and numba 0.68 between them turned a green branch
+# red without any change to the code. These pins hold the type check still. The tests
+# still run against the newest releases, which is what a user installs.
+#
+# This is not a runtime pin. pyproject.toml keeps its floors. Bump these deliberately,
+# in a commit that says so, after `pip install -c typecheck-constraints.txt numpy numba`
+# and `python -m mypy` pass locally.
+numpy==2.5.5
+numba==0.68.1

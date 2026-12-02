@@ -343,7 +343,7 @@ def test_downstream_lengths_counts_land_hexes_to_the_outlet():
     # water hex is not counted.
     chain = [(0, 0), (1, 0), (2, 0), (3, 0)]
     outlet = (4, 0)
-    flow_dir = {c: n for c, n in zip(chain, chain[1:] + [outlet], strict=True)}
+    flow_dir = {c: n for c, n in zip(chain, chain[1:] + [outlet], strict=True)}  # noqa: RUF005
     lengths = HydrologyStage._downstream_lengths(flow_dir, set(chain))
     assert [lengths[c] for c in chain] == [4, 3, 2, 1]
 

@@ -300,7 +300,7 @@ def astar(
             node = goal
             while node is not None:
                 path.append(node)
-                node = came_from[node]
+                node = came_from[node]  # type: ignore[assignment]
             return list(reversed(path))
 
         for neighbor in neighbors(current):
@@ -321,16 +321,16 @@ def astar(
             tentative_g = g_score[current] + cost
 
             if neighbor not in g_score or tentative_g < g_score[neighbor]:
-                came_from[neighbor] = current
+                came_from[neighbor] = current  # type: ignore[assignment]
                 g_score[neighbor] = tentative_g
                 h = distance(neighbor, goal)
                 f = tentative_g + h
-                heapq.heappush(open_set, (f, neighbor))
+                heapq.heappush(open_set, (f, neighbor))  # type: ignore[misc]
 
     return None
 
 
-def astar_to_any(
+def astar_to_any(  # noqa: C901
     grid: dict[HexCoord, Hex],
     start: HexCoord,
     goals,
@@ -410,7 +410,7 @@ def astar_to_any(
     node = best_node
     while node is not None:
         path.append(node)
-        node = came_from[node]
+        node = came_from[node]  # type: ignore[assignment]
     return list(reversed(path))
 
 

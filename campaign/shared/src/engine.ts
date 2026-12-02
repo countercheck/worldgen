@@ -283,7 +283,7 @@ const onMap = (world: World, c: Hex): boolean => hexAt(world, c) !== undefined;
  * Pure. It is given the state and world and returns findings; it holds no references to
  * anything it could mutate, and the tests deep-freeze both arguments to prove it.
  */
-export function check(
+export function check( // eslint-disable-line complexity
   cmd: Command,
   state: CampaignState,
   world: World,
@@ -797,7 +797,7 @@ export function check(
  * command is coherent — but not that it is legal, since a forced command reaches here
  * with its soft violations intact.
  */
-export function decide(
+export function decide( // eslint-disable-line complexity
   cmd: Command,
   state: CampaignState,
   world: World,

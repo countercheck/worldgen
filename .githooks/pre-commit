@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Runs before every commit: ruff check, ruff format --check, then the test suite.
+# Runs before every commit: ruff check and format, mypy, vulture, the campaign's eslint
+# and tsc when campaign/ changed, then the test suite.
 # Installed with `git config core.hooksPath .githooks` (see CLAUDE.md).
 set -e
 
@@ -28,6 +29,24 @@ echo "→ ruff check..."
 
 echo "→ ruff format check..."
 "$PY" -m ruff format --check .
+
+echo "→ mypy..."
+"$PY" -m mypy
+
+echo "→ vulture..."
+"$PY" -m vulture
+
+# The campaign checks run only when the commit touches campaign/, and only where its
+# node_modules is installed. Worktrees don't share it (see CLAUDE.md).
+if git diff --cached --name-only | grep -q '^campaign/'; then
+    if [ -d campaign/node_modules ]; then
+        echo "→ campaign eslint + tsc..."
+        (cd campaign && npm run --silent lint && npm run --silent typecheck)
+    else
+        echo "! campaign/ changed but campaign/node_modules is missing; skipping its checks"
+        echo "  (run npm install in campaign/; CI will check it either way)"
+    fi
+fi
 
 echo "→ pytest..."
 "$PY" -m pytest
