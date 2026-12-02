@@ -251,7 +251,10 @@ it is fed in full it goes back. An order given while starving changes the level 
 back to. On contact a starving formation disengages, and surrenders only if broken; the
 referee's contact decision says so.
 
-**Foraging** needs the `foraging` trait, and reaches out from where the troops stand:
+**Foraging** in occupation is open to every formation; on the march and at rest it needs
+the `foraging` trait — the French way of living off the country while moving, where other
+armies of the period waited for their wagons (`forageWithoutTrait`). It reaches out from
+where the troops stand:
 
 | Formation | Reach | |
 |---|---|---|

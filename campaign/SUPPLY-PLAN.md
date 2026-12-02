@@ -262,8 +262,10 @@ here hostile country is the referee forbidding or allowing confiscation.
 
   Occupation is the best way to feed an army and its cost is VdA's: a day to go in, a
   day to come out, no fighting value while in it.
-- **The `foraging` trait** stays as the unit-level permission — the Prussian and
-  Austrian rule is a scenario taking it away.
+- **The `foraging` trait** is the permission to forage on the march and at rest. Every
+  formation forages in occupation, trait or no (`forageWithoutTrait`, user's call
+  2026-12-02): every army requisitioned where it was quartered, and what set the French
+  apart was living off the country while moving. The demo's French divisions carry it.
 - **Demand** on a hex is the mouths standing on it × their ration multiplier. Double
   rations is double the mouths, as far as the farms can tell.
 - **Parties go where the food is.** A formation asks each hex in its reach in proportion

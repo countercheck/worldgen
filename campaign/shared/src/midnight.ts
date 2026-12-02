@@ -10,8 +10,8 @@
  *
  * 1. **Need.** Each kind used by the day: soldiers × the kind's rate × the ration level.
  *    Double rations is double the mouths, as far as the farms can tell.
- * 2. **Forage.** A formation with the `foraging` trait, in a formation that sends parties
- *    out, forages every hex within its reach of the ground it stands on, asking each in
+ * 2. **Forage.** A formation in occupation, or one with the `foraging` trait in any
+ *    formation that sends parties out, forages every hex within its reach of the ground it stands on, asking each in
  *    proportion to what it holds. The surplus of the whole reach is taken first; only what
  *    is still wanted goes to the growers' reserve, unless the campaign forbids it. A hex
  *    two formations reach is shared by what each asked of it.
@@ -89,6 +89,7 @@ type MidnightConfig = Pick<
   CampaignConfig,
   | 'supplyKinds'
   | 'forageReach'
+  | 'forageWithoutTrait'
   | 'forageConfiscates'
   | 'forageYieldMultiplier'
   | 'footprint'
@@ -121,7 +122,8 @@ export function dayNeed(kind: SupplyKind, u: Unit): number {
 
 /** Every hex a formation's foraging parties reach, or none if it does not forage. */
 export function forageHexes(world: World, cfg: MidnightConfig, u: Unit): HexKey[] {
-  if (isPatrol(u) || !u.traits.includes('foraging')) return [];
+  if (isPatrol(u)) return [];
+  if (!u.traits.includes('foraging') && !cfg.forageWithoutTrait.includes(u.formation)) return [];
   const reach = cfg.forageReach[u.formation];
   if (reach === null || reach === undefined || reach < 0) return [];
   const out = new Set<HexKey>();

@@ -293,6 +293,16 @@ export interface CampaignConfig {
    */
   readonly forageReach: Readonly<Record<Formation, number | null>>;
   /**
+   * The formations every formation forages in, trait or no. Anywhere else foraging needs
+   * the `foraging` trait.
+   *
+   * Every army of the period requisitioned from the country it was quartered in; what set
+   * the French apart was living off it on the march and at each night's halt, where the
+   * others waited for the bread wagons. So occupation feeds anyone, and march and rest
+   * feed only the trait.
+   */
+  readonly forageWithoutTrait: readonly Formation[];
+  /**
    * Whether foragers take the growers' own food once the surplus is gone. Taking it is what
    * ravages the country. A scenario can forbid it, for an army ordered not to strip a
    * friendly province.
@@ -486,6 +496,7 @@ export const DEFAULT_CONFIG: CampaignConfig = {
   supplyKinds: DEFAULT_SUPPLY_KINDS,
   forageYieldMultiplier: 24,
   forageReach: { march: 0, rest: 1, occupation: 3, battle: null, rout: null },
+  forageWithoutTrait: ['occupation'],
   forageConfiscates: true,
   combatFatiguePerHour: 1,
   townForageShare: 0.25,

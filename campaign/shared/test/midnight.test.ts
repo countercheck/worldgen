@@ -207,8 +207,15 @@ describe('foraging', () => {
     expect(forageHexes(thin, cfg, at('battle', [{ q: 30, r: 30 }]))).toEqual([]);
   });
 
-  it('finds nothing without the trait', () => {
+  it('forages on the march and at rest only with the trait', () => {
     expect(foragedBy(thin, cfg, division('d', { traits: [] }))).toBe(0);
+    expect(forageHexes(thin, cfg, { ...resting, traits: [] })).toEqual([]);
+  });
+
+  it('forages in occupation without the trait, as far as with it', () => {
+    const untrained = { ...occupying, traits: [] };
+    expect(forageHexes(thin, cfg, untrained)).toEqual(forageHexes(thin, cfg, occupying));
+    expect(foragedBy(thin, cfg, untrained)).toBeCloseTo(foragedBy(thin, cfg, occupying));
   });
 
   it('takes from the land before the wagons, and never more than the day needs', () => {
