@@ -14,7 +14,7 @@ pencil-and-paper abstraction unnecessary. Departures are marked.
 carrying capacity, ravaging and seasonal recovery, ration and ammunition discipline,
 the empty rules, garrisons, and the referee's combat-hours entry.
 
-**v2 (an issue, not this plan):** depots, convoys, lines of communication, capture and
+**v2 (issue #167, not this plan):** depots, convoys, lines of communication, capture and
 plunder, baggage-train capture. A depot is one more source feeding a pool at midnight,
 so v2 adds to v1 without changing it.
 
@@ -411,7 +411,7 @@ Copy in `copy.ts`. Built in step 8:
    commander's payload carries no stock for a hex they have no formation on.
 9. **Calibrate.** `forageYieldMultiplier` against VdA's rich-country rule on a
    generated world.
-10. **Docs.** `docs/CAMPAIGN.md` rules section; open the v2 depots issue.
+10. **Docs.** `docs/CAMPAIGN.md` rules section; the v2 depots issue is #167.
 
 ## Occupation
 
