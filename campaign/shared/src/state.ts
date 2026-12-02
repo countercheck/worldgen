@@ -44,6 +44,12 @@ export interface CommanderKnowledge {
   /** Campaign hour each hex was last looked at. Drives how stale a memory reads. */
   readonly lastSurveyedHours: ReadonlyMap<HexKey, number>;
   /**
+   * How stripped each hex looked when they last saw it, 0 to 1. Only hexes they last saw
+   * below whole; absent on knowledge logged before it was kept. Their own foraging stays on
+   * their map after they march on, and the enemy's later foraging there does not reach it.
+   */
+  readonly stockSeen?: ReadonlyMap<HexKey, number>;
+  /**
    * Where they last heard each formation under them was, keyed by unit id.
    *
    * Held rather than computed, and that is the whole of the fog now that the ground is
@@ -383,6 +389,17 @@ export function reduce(state: CampaignState, event: LoggedEvent): CampaignState 
 
     case 'hexes_forgotten':
       return forget(s, p.commanderId, p.coords);
+
+    case 'stock_seen': {
+      const k = knowledgeFor(s, p.commanderId);
+      const stockSeen = new Map(k.stockSeen);
+      // Seen whole is the same as nothing to remember.
+      for (const r of p.hexes) {
+        if (r.state >= 1) stockSeen.delete(r.hex);
+        else stockSeen.set(r.hex, Math.max(0, r.state));
+      }
+      return withKnowledge(s, { ...k, commanderId: p.commanderId, stockSeen });
+    }
 
     case 'report_filed':
       return file(s, p.commanderId, p.report);

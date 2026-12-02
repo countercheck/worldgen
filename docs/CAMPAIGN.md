@@ -270,7 +270,9 @@ add to its hex's reserve (`townForageShare`), so occupying a town feeds well and
 
 `forageYieldMultiplier` (24) is calibrated against VdA's forage table: a division camped in
 the richest tenth of the map finds its whole day from the surplus, and one in poor country
-about a tenth. The *Foraged country* map layer shows what has been stripped, to each side as far as it can see. Foraging
+about a tenth. The *Foraged country* map layer shows what has been stripped: the referee
+sees all of it, and a commander sees what is in sight now and the rest as it looked when
+they last saw it. Foraging
 covers the day's need and never refills the wagons; restocking is depots and convoys, which
 are not built yet.
 

@@ -407,6 +407,19 @@ describe('snapshot round trip', () => {
     expect(deserialise(JSON.stringify(doc)).hexStock.size).toBe(0);
   });
 
+  it('keeps the stripped country each commander remembers', () => {
+    const s = withCommander();
+    const base = s.store.state('c1');
+    const k = base.knowledge.get('c-r1')!;
+    const state = {
+      ...base,
+      knowledge: new Map(base.knowledge).set('c-r1', { ...k, stockSeen: new Map([['3,4', 0.5]]) }),
+    };
+    expect(deserialise(serialise(state)).knowledge.get('c-r1')!.stockSeen).toEqual(
+      new Map([['3,4', 0.5]]),
+    );
+  });
+
   it('keeps garrison postings, and reads an old snapshot’s garrison as posted infantry', () => {
     const s = withCommander();
     const state = { ...s.store.state('c1'), postings: new Map([['r1', '3,4']]) };

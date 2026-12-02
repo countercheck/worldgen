@@ -404,9 +404,16 @@ export function viewFor(input: ViewInput, role: Role): ClientView {
       const own = state.standingOrders.get(me.unitId);
       return own === undefined ? {} : { [me.unitId]: own };
     })(),
-    hexStock: Object.fromEntries(
-      [...state.hexStock].filter(([k]) => visible.has(k)).sort(([a], [b]) => (a < b ? -1 : 1)),
-    ),
+    // What they see now, live; everywhere else, what it looked like when they last saw it.
+    hexStock: (() => {
+      const known = new Map(state.knowledge.get(me.id)?.stockSeen);
+      for (const k of visible) {
+        const now = state.hexStock.get(k);
+        if (now === undefined) known.delete(k);
+        else known.set(k, now);
+      }
+      return Object.fromEntries([...known].sort(([a], [b]) => (a < b ? -1 : 1)));
+    })(),
     postings: (() => {
       const hex = state.postings.get(me.unitId);
       return hex === undefined ? {} : { [me.unitId]: hex };

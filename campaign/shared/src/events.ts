@@ -117,6 +117,15 @@ export type EventPayload =
   | { readonly kind: 'unit_teleported'; readonly unitId: string; readonly column: readonly Hex[] }
   /** Referee: a patrol answers to another formation, and reports what it sees to its commander. */
   | { readonly kind: 'patrol_reassigned'; readonly unitId: string; readonly parentUnitId: string }
+  /**
+   * How stripped the country looked to a commander, for the hexes where that has changed
+   * since they last saw it. A state of 1 is country they saw whole.
+   */
+  | {
+      readonly kind: 'stock_seen';
+      readonly commanderId: string;
+      readonly hexes: readonly { readonly hex: HexKey; readonly state: number }[];
+    }
   /** Ground a commander's formations have surveyed, or a referee has simply given them. */
   | {
       readonly kind: 'hexes_surveyed';

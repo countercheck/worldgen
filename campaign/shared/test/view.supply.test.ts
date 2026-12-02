@@ -11,8 +11,9 @@ import { describe, expect, it } from 'vitest';
 
 import { DEFAULT_CONFIG } from '../src/config.js';
 import { key, type Hex } from '../src/hex.js';
+import { stockSightingEvents } from '../src/observe.js';
 import { commanderVisible } from '../src/recon.js';
-import { EMPTY_STATE, type CampaignState } from '../src/state.js';
+import { EMPTY_STATE, reduce, type CampaignState } from '../src/state.js';
 import type { Unit } from '../src/unit.js';
 import { REFEREE_ROLE, commanderRole, viewFor } from '../src/view.js';
 import { isWater, parseWorld } from '../src/world.js';
@@ -101,3 +102,61 @@ describe('supply in a client’s view', () => {
     expect(viewFor(own, commanderRole('ney')).postings).toEqual({ 'red-1': key(near) });
   });
 });
+
+describe('stripped country a commander remembers', () => {
+  const remembering = (seen: ReadonlyMap<string, number>, s: CampaignState = state): CampaignState => ({
+    ...s,
+    knowledge: new Map([
+      [
+        'ney',
+        {
+          commanderId: 'ney',
+          surveyed: new Set<string>(),
+          lastSurveyedHours: new Map<string, number>(),
+          reports: new Map(),
+          contacts: new Map(),
+          nextContactNo: 1,
+          stockSeen: seen,
+        },
+      ],
+    ]),
+  });
+
+  it('shows country out of sight as it was last seen, not as it is now', () => {
+    // Ney saw the far hex at 0.9; it has since been stripped to 0.4137, out of sight.
+    const v = viewFor({ ...input, state: remembering(new Map([[key(far), 0.9]])) }, commanderRole('ney'));
+    expect(v.hexStock).toEqual({ [key(near)]: 0.25, [key(far)]: 0.9 });
+    expect(JSON.stringify({ ...v, world: null })).not.toContain('0.4137');
+  });
+
+  it('shows what is in sight as it is now, over what was remembered', () => {
+    const v = viewFor({ ...input, state: remembering(new Map([[key(near), 0.8]])) }, commanderRole('ney'));
+    expect(v.hexStock[key(near)]).toBe(0.25);
+  });
+
+  it('writes down what each commander sees change, and only that', () => {
+    const events = stockSightingEvents(state, world, cfg);
+    const ney = events.find((e) => e.kind === 'stock_seen' && e.commanderId === 'ney');
+    expect(ney).toEqual({ kind: 'stock_seen', commanderId: 'ney', hexes: [{ hex: key(near), state: 0.25 }] });
+
+    // Folded in, Ney has nothing new to see; and seeing the hex whole again forgets it.
+    let s = state;
+    for (const payload of events) {
+      s = reduce(s, {
+        seq: 1,
+        clockHours: 0,
+        actor: { kind: 'referee' },
+        payload,
+        forced: false,
+        strictness: 'strict',
+        bypassed: [],
+      });
+    }
+    expect(s.knowledge.get('ney')!.stockSeen).toEqual(new Map([[key(near), 0.25]]));
+    expect(stockSightingEvents(s, world, cfg).some((e) => e.kind === 'stock_seen' && e.commanderId === 'ney')).toBe(false);
+    const healed = { ...s, hexStock: new Map([[key(far), 0.4137]]) };
+    const again = stockSightingEvents(healed, world, cfg).find((e) => e.kind === 'stock_seen' && e.commanderId === 'ney');
+    expect(again).toEqual({ kind: 'stock_seen', commanderId: 'ney', hexes: [{ hex: key(near), state: 1 }] });
+  });
+});
+

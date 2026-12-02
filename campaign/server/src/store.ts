@@ -560,6 +560,7 @@ export function serialise(state: CampaignState): string {
       commanderId: k.commanderId,
       surveyed: [...k.surveyed],
       lastSurveyedHours: [...k.lastSurveyedHours],
+      stockSeen: [...(k.stockSeen ?? [])],
       reports: [...k.reports.values()],
       contacts: [...k.contacts.values()],
       nextContactNo: k.nextContactNo,
@@ -592,6 +593,8 @@ export function deserialise(json: string): CampaignState {
       commanderId: string;
       surveyed: string[];
       lastSurveyedHours: [string, number][];
+      // Postdates the first snapshots.
+      stockSeen?: [string, number][];
       reports?: UnitReport[];
       contacts?: Contact[];
       nextContactNo?: number;
@@ -645,6 +648,7 @@ export function deserialise(json: string): CampaignState {
           commanderId: k.commanderId,
           surveyed: new Set(k.surveyed),
           lastSurveyedHours: new Map(k.lastSurveyedHours),
+          stockSeen: new Map(k.stockSeen ?? []),
           reports: new Map((k.reports ?? []).map((r) => [r.unitId, upgradeSupplied(r)])),
           contacts: new Map((k.contacts ?? []).map((c) => [c.id, c])),
           nextContactNo: k.nextContactNo ?? 1,

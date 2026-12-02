@@ -382,7 +382,10 @@ Copy in `copy.ts`. Built in step 8:
 - **Decision queue:** `supply_low` says the kind and what is left; `enemy_contact` adds the
   starving or out-of-ammunition rule.
 - **Map:** a `Foraged country` layer, a brown wash darker the less is left. The view sends
-  every ravaged hex to the referee, and to a commander only those they can see.
+  every ravaged hex to the referee. A commander gets what they can see now, live, and
+  the rest as they last saw it (`CommanderKnowledge.stockSeen`, kept by `stock_seen`
+  events), so their own foraging stays on their map and the enemy's later foraging there
+  does not reach it.
 - **Clock:** the calendar date beside the day and hour.
 
 ---
