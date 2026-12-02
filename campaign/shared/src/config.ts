@@ -298,12 +298,14 @@ export interface CampaignConfig {
    */
   readonly forageConfiscates: boolean;
   /**
-   * How many soldiers a town keeps fed, per townsperson, without their food being counted.
+   * What a town's own people add to its hex's food, as a share of a grower each.
    *
-   * A judgement: a town of ten thousand billets and feeds a garrison of five. Past it, the
-   * garrison eats like any other formation, and its foragers strip the country around.
+   * Townsfolk buy their bread rather than grow it, so a town adds no harvest — the market's
+   * surplus is already counted where it was grown. What it adds is what its households and
+   * merchants hold, which troops quartered on them eat: it counts only in the reserve, so
+   * taking it ravages the town as it would a village. A judgement, tuned in the calibration.
    */
-  readonly garrisonPerResident: number;
+  readonly townForageShare: number;
   /** Fatigue an hour of fighting costs, on top of what it uses up. The rules' +1. */
   readonly combatFatiguePerHour: number;
   /**
@@ -485,7 +487,7 @@ export const DEFAULT_CONFIG: CampaignConfig = {
   forageReach: { march: 0, rest: 1, occupation: 3, battle: null, rout: null },
   forageConfiscates: true,
   combatFatiguePerHour: 1,
-  garrisonPerResident: 0.5,
+  townForageShare: 0.25,
   //                J  F  M  A    M    J    J    A    S    O    N  D
   recoveryPerMonth: [0, 0, 0, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0, 0],
   startDate: '1815-06-01',

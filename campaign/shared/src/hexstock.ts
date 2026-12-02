@@ -24,6 +24,20 @@ import { key, type HexKey } from './hex.js';
 import type { CampaignState } from './state.js';
 import type { World, WorldHex } from './world.js';
 
+/** Each world's townsfolk by hex, worked out once. */
+const townsfolkOf = new WeakMap<World, ReadonlyMap<HexKey, number>>();
+
+function townsfolk(world: World, hex: WorldHex): number {
+  let byHex = townsfolkOf.get(world);
+  if (byHex === undefined) {
+    const m = new Map<HexKey, number>();
+    for (const t of world.settlements) m.set(key(t.coord), (m.get(key(t.coord)) ?? 0) + t.population);
+    byHex = m;
+    townsfolkOf.set(world, byHex);
+  }
+  return Math.max(0, byHex.get(key(hex.coord)) ?? 0);
+}
+
 export interface HexStock {
   /** Soldier-days a day the hex can spare without harm. */
   readonly surplus: number;
@@ -36,7 +50,7 @@ export interface HexStock {
 /** What a hex yields in a day when it is whole, before anyone has touched it. */
 export function hexYield(
   world: World,
-  cfg: Pick<CampaignConfig, 'forageYieldMultiplier'>,
+  cfg: Pick<CampaignConfig, 'forageYieldMultiplier' | 'townForageShare'>,
   hex: WorldHex,
 ): { readonly surplus: number; readonly reserve: number } {
   const growers = Math.max(0, hex.ruralPopulation);
@@ -44,9 +58,11 @@ export function hexYield(
   // The generator sizes the growers at (1 − s) of the yield, so the surplus is the
   // growers' share times s / (1 − s). Everything leaving the farm leaves nobody to count.
   const surplus = s < 1 ? (growers * s) / (1 - s) : 0;
+  // A town's households and merchants: reserve only, since none of it was grown here.
+  const town = townsfolk(world, hex) * cfg.townForageShare;
   return {
     surplus: surplus * cfg.forageYieldMultiplier,
-    reserve: growers * cfg.forageYieldMultiplier,
+    reserve: (growers + town) * cfg.forageYieldMultiplier,
   };
 }
 
@@ -57,7 +73,7 @@ export const stockState = (s: Pick<CampaignState, 'hexStock'>, k: HexKey): numbe
 /** A hex's food today. Zero for water, and for a hex off the map. */
 export function hexStock(
   world: World,
-  cfg: Pick<CampaignConfig, 'forageYieldMultiplier'>,
+  cfg: Pick<CampaignConfig, 'forageYieldMultiplier' | 'townForageShare'>,
   s: Pick<CampaignState, 'hexStock'>,
   k: HexKey,
 ): HexStock {

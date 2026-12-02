@@ -8,8 +8,6 @@
  *
  * In order, for every formation that is not a patrol:
  *
- * 0. **Billets.** A formation a town is keeping (see `billets`) is given its food by the
- *    town, and sends no foragers out.
  * 1. **Need.** Each kind used by the day: soldiers × the kind's rate × the ration level.
  *    Double rations is double the mouths, as far as the farms can tell.
  * 2. **Forage.** A formation with the `foraging` trait, in a formation that sends parties
@@ -31,7 +29,7 @@
 import { HOURS_PER_DAY } from './calendar.js';
 import type { CampaignConfig } from './config.js';
 import { occupied } from './column.js';
-import { key, type HexKey } from './hex.js';
+import type { HexKey } from './hex.js';
 import { lookOut } from './recon.js';
 import { hexYield, stockState } from './hexstock.js';
 import type { CampaignState } from './state.js';
@@ -51,8 +49,6 @@ export interface DaySupplied {
   readonly used: Readonly<Record<string, number>>;
   /** Found on the land, by kind. Already eaten: it never reaches the pool. */
   readonly foraged: Readonly<Record<string, number>>;
-  /** Given by the town that keeps it, by kind. Absent when no town does. */
-  readonly billeted?: Readonly<Record<string, number>>;
   /** Need neither the land nor the pool could meet, by kind. Absent when there was none. */
   readonly short: Readonly<Record<string, number>>;
   readonly moraleChange: number;
@@ -97,7 +93,7 @@ type MidnightConfig = Pick<
   | 'forageYieldMultiplier'
   | 'footprint'
   | 'maxMorale'
-  | 'garrisonPerResident'
+  | 'townForageShare'
 >;
 
 const byDay = (k: SupplyKind): number => k.consumption.perDay ?? 0;
@@ -141,47 +137,6 @@ const byId = (a: Unit, b: Unit): number => (a.id < b.id ? -1 : a.id > b.id ? 1 :
 /** The campaign day an hour falls in: day 0 runs from hour 0 up to hour 24. */
 export const dayOf = (hours: number): number => Math.floor(hours / HOURS_PER_DAY);
 
-/**
- * Formations a town is keeping, and the town's hex.
- *
- * A town keeps `garrisonPerResident` soldiers a townsperson: any formation camped with its
- * head in the town, the earliest camp first — troops quartered on the townspeople. A
- * garrison is fed the same way, and only while camped: its posting gives it no claim of
- * its own. A column marching through, or one in a battle line or spread out in
- * occupation, is not quartered anywhere and forages as usual.
- *
- * Each is kept whole or not at all: one that would take the town past what it can keep
- * goes back to its wagons and its foragers, and the country round the town pays for it.
- */
-export function billets(
-  world: World,
-  cfg: Pick<CampaignConfig, 'garrisonPerResident'>,
-  s: Pick<CampaignState, 'units'>,
-): Map<string, HexKey> {
-  const towns = new Map(world.settlements.map((t) => [key(t.coord), t.population]));
-
-  // By when the camp was made, then by id.
-  const camps: [Unit, HexKey][] = [];
-  for (const u of [...s.units.values()].sort(byId)) {
-    if (isPatrol(u) || u.formation !== 'rest' || u.formationChange != null) continue;
-    const head = u.column[0];
-    if (head === undefined || !towns.has(key(head))) continue;
-    camps.push([u, key(head)]);
-  }
-  camps.sort(([a], [b]) => (a.campSinceHours ?? Infinity) - (b.campSinceHours ?? Infinity));
-
-  const room = new Map<HexKey, number>();
-  const out = new Map<string, HexKey>();
-  for (const [u, at] of camps) {
-    const left = room.get(at) ?? (towns.get(at) ?? 0) * cfg.garrisonPerResident;
-    const mouths = Math.max(0, u.paperStrength);
-    if (mouths > left) continue;
-    room.set(at, left - mouths);
-    out.set(u.id, at);
-  }
-  return out;
-}
-
 /** Which formations to feed, and for which day. */
 export interface FeedOptions {
   /**
@@ -210,7 +165,6 @@ export function midnight(
         (day === undefined || (u.fedDay ?? -Infinity) < day),
     )
     .sort(byId);
-  const quartered = billets(world, cfg, s);
 
   // ---- what each hex has -----------------------------------------------------------
   // Only the hex's own food can be found.
@@ -218,8 +172,6 @@ export function midnight(
   const need = new Map<string, number>();
   const tiers = new Map<HexKey, { surplus: number; reserve: number; whole: number; state: number }>();
   for (const u of units) {
-    // The town feeds it; its foraging parties stay in.
-    if (quartered.has(u.id)) continue;
     const hexes = forageHexes(world, cfg, u).filter((k) => world.hexes.has(k));
     const want = kinds
       .filter((k) => k.forage?.from === HEX_FOOD)
@@ -301,9 +253,7 @@ export function midnight(
   for (const u of units) {
     const used: Record<string, number> = {};
     const foraged: Record<string, number> = {};
-    const billeted: Record<string, number> = {};
     const short: Record<string, number> = {};
-    const inTown = quartered.has(u.id);
     let moraleChange = 0;
     let fatigueChange = 0;
 
@@ -312,16 +262,13 @@ export function midnight(
     let land = found.get(u.id) ?? 0;
     for (const kind of kinds) {
       const need = dayNeed(kind, u);
-      // A town gives what its own country grows, and nothing else.
-      const fromTown = inTown && kind.forage?.from === HEX_FOOD ? need : 0;
-      const fromLand = kind.forage?.from === HEX_FOOD ? Math.min(need - fromTown, land) : 0;
+      const fromLand = kind.forage?.from === HEX_FOOD ? Math.min(need, land) : 0;
       land -= fromLand;
       const pool = u.supplies[kind.id] ?? 0;
-      const fromPool = Math.min(pool, need - fromTown - fromLand);
-      if (fromTown > 0) billeted[kind.id] = fromTown;
+      const fromPool = Math.min(pool, need - fromLand);
       if (fromLand > 0) foraged[kind.id] = fromLand;
       if (fromPool > 0) used[kind.id] = fromPool;
-      const unmet = need - fromTown - fromLand - fromPool;
+      const unmet = need - fromLand - fromPool;
       if (unmet > 1e-9) short[kind.id] = unmet;
 
       // The empty rule. A kind that forces a level when it runs out does so the night the
@@ -367,7 +314,6 @@ export function midnight(
       day === undefined &&
       Object.keys(used).length === 0 &&
       Object.keys(foraged).length === 0 &&
-      Object.keys(billeted).length === 0 &&
       Object.keys(short).length === 0 &&
       morale === 0 &&
       fatigue === 0
@@ -379,7 +325,6 @@ export function midnight(
       ...(day === undefined ? {} : { day }),
       used,
       foraged,
-      ...(Object.keys(billeted).length > 0 ? { billeted } : {}),
       short,
       moraleChange: morale,
       fatigueChange: fatigue,

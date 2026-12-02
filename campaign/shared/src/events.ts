@@ -393,8 +393,6 @@ export type EventPayload =
       readonly day?: number;
       readonly used: Readonly<Record<string, number>>;
       readonly foraged: Readonly<Record<string, number>>;
-      /** Given by the town it is quartered or garrisoned in, by kind. Absent: none. */
-      readonly billeted?: Readonly<Record<string, number>>;
       readonly short: Readonly<Record<string, number>>;
       readonly moraleChange: number;
       readonly fatigueChange: number;

@@ -76,7 +76,9 @@ describe('the calendar', () => {
 
 describe("a generated world's food", () => {
   const land = [...world.hexes.values()].filter((h) => !isWater(h));
-  const farmed = land.filter((h) => h.ruralPopulation > 0);
+  const towns = new Set(world.settlements.map((t) => `${t.coord.q},${t.coord.r}`));
+  const inTown = (h: (typeof land)[number]) => towns.has(`${h.coord.q},${h.coord.r}`);
+  const farmed = land.filter((h) => h.ruralPopulation > 0 && !inTown(h));
 
   it('reads the people working each hex', () => {
     expect(farmed.length).toBeGreaterThan(0);
@@ -106,17 +108,30 @@ describe("a generated world's food", () => {
 
   it('feeds nobody from water or from country nobody farms', () => {
     for (const h of world.hexes.values()) {
-      if (h.ruralPopulation > 0) continue;
+      if (h.ruralPopulation > 0 || inTown(h)) continue;
       expect(hexYield(world, cfg, h)).toEqual({ surplus: 0, reserve: 0 });
     }
   });
 
   it('scales both tiers with the forage multiplier', () => {
     const h = farmed[0]!;
-    const once = hexYield(world, { forageYieldMultiplier: 1 }, h);
-    const thrice = hexYield(world, { forageYieldMultiplier: 3 }, h);
+    const once = hexYield(world, { ...cfg, forageYieldMultiplier: 1 }, h);
+    const thrice = hexYield(world, { ...cfg, forageYieldMultiplier: 3 }, h);
     expect(thrice.surplus).toBeCloseTo(3 * once.surplus);
     expect(thrice.reserve).toBeCloseTo(3 * once.reserve);
+  });
+
+  it("adds a town's people to its reserve only, by the town share", () => {
+    expect(world.settlements.length).toBeGreaterThan(0);
+    for (const t of world.settlements) {
+      const h = world.hexes.get(`${t.coord.q},${t.coord.r}`)!;
+      const none = hexYield(world, { ...cfg, townForageShare: 0 }, h);
+      const some = hexYield(world, cfg, h);
+      expect(some.surplus).toBeCloseTo(none.surplus);
+      expect(some.reserve - none.reserve).toBeCloseTo(
+        t.population * cfg.townForageShare * cfg.forageYieldMultiplier,
+      );
+    }
   });
 
   it('is whole until somebody forages it, and has nothing off the map', () => {

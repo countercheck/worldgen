@@ -39,8 +39,8 @@ layer), troop effects of over-capacity such as disease, and combat itself.
 | Forage | From the **carrying capacity** of the hexes a formation stands on, in some formations only |
 | Over capacity | Taking the surplus does no harm. **Taking the growers' own food is what ravages a hex.** No direct effect on the troops |
 | Recovery | Seasonal and slow: 20% a month in good months, nothing in lean. Ravaged is near-permanent at campaign scale |
-| Garrisons | A detached **division** on a garrison posting. Fed like any other formation: by the town only while camped in it |
-| Billets | Any formation **camped** in a town is fed by it, earliest camp first, up to the town's capacity |
+| Garrisons | A detached **division** on a garrison posting. Fed like any other formation: the posting gives it no food |
+| Billets | **Occupation is billeting**: spread through the villages, living off the district. Towns feed nobody outright; a town's people add to its hex's reserve |
 | When food is spent | Once a campaign day: at the hour a formation makes camp, or at midnight if it made none |
 | Pickets | Not game entities. Anything smaller than a division is recon-zone detail or narrative |
 | Empty | Rules per kind, applied when contact happens — not daily attrition |
@@ -326,14 +326,8 @@ than *a number changed*.
   `recall_garrison` are the referee's. Marching a garrison out recalls it, in the log.
   Only a division may be posted; anything smaller is a picket (soft, so the referee can
   insist).
-- A town keeps `garrisonPerResident` soldiers per townsperson (0.5, a judgement): any
-  formation **camped** with its head in the town (billets), the earliest camp first. A
-  garrison is treated the same as any other formation — the posting gives it no priority,
-  and in occupation it forages. Each is kept whole or not at all. One the town keeps is given
-  its food (`day_supplied.billeted`) and sends no foragers out; its pool is untouched.
-  A column marching through, a battle line or a formation in occupation is not quartered.
-- One past capacity falls back to ordinary accounting, wagons and foragers, and the
-  country round the town is ravaged the usual way.
+- A garrison eats like any other formation: the posting gives it no food of its own. In
+  occupation it lives off the district round the town, as anyone would.
 - Besieged with no stores: surrenders the day after food runs out (VdA, sieges). The siege
   arrives with combat; the rule is recorded here so the field exists.
 
@@ -426,9 +420,13 @@ touching column: they arrive within a fraction of an hour, which is not worth ti
 
 Raised 2026-12-01 after step 6; decided by the user after step 8:
 
-- **Billeting.** Towns feed troops only while they rest: any formation camped in a town
-  is fed by it, earliest camp first, up to capacity. Garrisons get no priority: they are
-  treated as any other formation. See Garrisons.
+- **Billeting.** Occupation is billeting — VdA's formation for spreading through the
+  villages and living on the inhabitants, as cantonments did. Historically a division was
+  fed by the district, not by a town of two thousand. So no town feeds anyone outright,
+  and garrisons are treated as any other formation. A town's people do add what their
+  households and merchants hold: `townForageShare` (0.25, tuned in step 9) of a grower
+  each, to the hex's **reserve** only — none of it was grown there, and taking it ravages
+  the town.
 - **Ravaging.** Unchanged: the surplus is a daily flow, and only taking the growers'
   reserve ravages. The barns are not a store that runs out.
 - **When rations are spent.** At the camp hour, or midnight for a formation that made no
