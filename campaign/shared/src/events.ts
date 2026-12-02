@@ -380,16 +380,21 @@ export type EventPayload =
   /** Midnight. Marked for the log and for provisions; the march cap does not read it. */
   | { readonly kind: 'day_rolled'; readonly toHours: number }
   /**
-   * Midnight: what a formation ate, where it came from, and what its rations did to it.
+   * A formation's day of food: what it ate, where it came from, and what its rations did
+   * to it. When it makes camp, or at midnight for one that made none that day.
    *
-   * Every amount is the one the night worked out, so replay subtracts rather than
-   * recomputes. `short` is need nothing could meet — men going hungry.
+   * Every amount is the one the scheduler worked out, so replay subtracts rather than
+   * recomputes. `short` is need nothing could meet — men going hungry. `day` is the
+   * campaign day it ate for; absent on events logged before the camp hour was when.
    */
   | {
       readonly kind: 'day_supplied';
       readonly unitId: string;
+      readonly day?: number;
       readonly used: Readonly<Record<string, number>>;
       readonly foraged: Readonly<Record<string, number>>;
+      /** Given by the town it is quartered or garrisoned in, by kind. Absent: none. */
+      readonly billeted?: Readonly<Record<string, number>>;
       readonly short: Readonly<Record<string, number>>;
       readonly moraleChange: number;
       readonly fatigueChange: number;

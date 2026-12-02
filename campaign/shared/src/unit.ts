@@ -268,6 +268,13 @@ export interface Unit {
   readonly campMissing?: number;
   readonly campIll?: number;
 
+  /**
+   * The last campaign day this formation has eaten for — day 0 runs from hour 0 to 24. It
+   * eats once a day: when it makes camp, or at midnight if it made none. Absent until it
+   * first eats, and on units logged before the camp hour was when.
+   */
+  readonly fedDay?: number;
+
   /** Corps grouping. Presentation and combat only — everything tracks individually. */
   readonly corps: string | null;
   /**

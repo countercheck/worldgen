@@ -1,5 +1,6 @@
 /**
- * Midnight: every formation eats, forages, and feels its rations.
+ * A formation's day of food: it eats, forages, and feels its rations — once a campaign
+ * day, at the hour it makes camp, or at midnight for one that made no camp that day.
  *
  * Worked out here, written down by the scheduler as events, and applied by the reducer
  * without a sum of its own — so a change to any rule below cannot rewrite a campaign
@@ -7,6 +8,8 @@
  *
  * In order, for every formation that is not a patrol:
  *
+ * 0. **Billets.** A formation a town is keeping (see `billets`) is given its food by the
+ *    town, and sends no foragers out.
  * 1. **Need.** Each kind used by the day: soldiers × the kind's rate × the ration level.
  *    Double rations is double the mouths, as far as the farms can tell.
  * 2. **Forage.** A formation with the `foraging` trait, in a formation that sends parties
@@ -22,10 +25,10 @@
  *    this morning, goes to the referee's queue.
  *
  * Patrols are left out: twenty troopers live off the country and their parent's wagons,
- * and the rules give them no supply of their own. So is a garrison its town can feed —
- * see `fedByTowns`.
+ * and the rules give them no supply of their own.
  */
 
+import { HOURS_PER_DAY } from './calendar.js';
 import type { CampaignConfig } from './config.js';
 import { occupied } from './column.js';
 import { key, type HexKey } from './hex.js';
@@ -42,10 +45,14 @@ const HEX_FOOD = 'food';
 /** What one formation's midnight came to, as the event records it. */
 export interface DaySupplied {
   readonly unitId: string;
+  /** The campaign day it ate for. Absent when the caller named none. */
+  readonly day?: number;
   /** Taken from the formation's own pool, by kind. */
   readonly used: Readonly<Record<string, number>>;
   /** Found on the land, by kind. Already eaten: it never reaches the pool. */
   readonly foraged: Readonly<Record<string, number>>;
+  /** Given by the town that keeps it, by kind. Absent when no town does. */
+  readonly billeted?: Readonly<Record<string, number>>;
   /** Need neither the land nor the pool could meet, by kind. Absent when there was none. */
   readonly short: Readonly<Record<string, number>>;
   readonly moraleChange: number;
@@ -131,41 +138,88 @@ export function forageHexes(world: World, cfg: MidnightConfig, u: Unit): HexKey[
 
 const byId = (a: Unit, b: Unit): number => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
+/** The campaign day an hour falls in: day 0 runs from hour 0 up to hour 24. */
+export const dayOf = (hours: number): number => Math.floor(hours / HOURS_PER_DAY);
+
 /**
- * Garrisons a town is feeding tonight, whose food is not counted.
+ * Formations a town is keeping, and the town's hex.
  *
- * Every division posted to a settlement and still standing in it counts against what the
- * town can keep: `garrisonPerResident` soldiers a townsperson. While all of them together
- * are under it, none is counted. Over it, all of them eat as any other formation does —
- * from the wagons and their foragers — and the country round the town pays for it.
+ * A town keeps `garrisonPerResident` soldiers a townsperson. Its posted garrison comes
+ * first — a division posted to it and still standing in it, in any formation. Then any
+ * formation camped with its head in the town, the earliest camp first: troops quartered
+ * on the townspeople for the night. A column marching through, or one in a battle line or
+ * spread out in occupation, is not quartered anywhere and forages as usual.
+ *
+ * Each is kept whole or not at all: one that would take the town past what it can keep
+ * goes back to its wagons and its foragers, and the country round the town pays for it.
  */
-export function fedByTowns(
+export function billets(
   world: World,
   cfg: Pick<CampaignConfig, 'garrisonPerResident'>,
   s: Pick<CampaignState, 'postings' | 'units'>,
-): Set<string> {
-  const byTown = new Map<HexKey, Unit[]>();
-  for (const [unitId, hex] of s.postings) {
-    const u = s.units.get(unitId);
+): Map<string, HexKey> {
+  const towns = new Map(world.settlements.map((t) => [key(t.coord), t.population]));
+  const headIn = (u: Unit): HexKey | null => {
+    const head = u.column[0];
+    if (head === undefined) return null;
+    const k = key(head);
+    return towns.has(k) ? k : null;
+  };
+
+  // Garrisons first, by id; then camps, by when they were made, then by id.
+  const garrisons: [Unit, HexKey][] = [];
+  const camps: [Unit, HexKey][] = [];
+  for (const u of [...s.units.values()].sort(byId)) {
+    if (isPatrol(u)) continue;
+    const at = headIn(u);
+    if (at === null) continue;
     // A posting whose division has been moved off the town by hand is not one any more.
-    if (u === undefined || u.column[0] === undefined || key(u.column[0]) !== hex) continue;
-    byTown.set(hex, [...(byTown.get(hex) ?? []), u]);
+    if (s.postings.get(u.id) === at) garrisons.push([u, at]);
+    else if (u.formation === 'rest' && u.formationChange == null) camps.push([u, at]);
   }
-  const out = new Set<string>();
-  for (const [hex, posted] of byTown) {
-    const town = world.settlements.find((t) => key(t.coord) === hex);
-    const room = (town?.population ?? 0) * cfg.garrisonPerResident;
-    const mouths = posted.reduce((a, u) => a + Math.max(0, u.paperStrength), 0);
-    if (mouths <= room) for (const u of posted) out.add(u.id);
+  camps.sort(([a], [b]) => (a.campSinceHours ?? Infinity) - (b.campSinceHours ?? Infinity));
+
+  const room = new Map<HexKey, number>();
+  const out = new Map<string, HexKey>();
+  for (const [u, at] of [...garrisons, ...camps]) {
+    const left = room.get(at) ?? (towns.get(at) ?? 0) * cfg.garrisonPerResident;
+    const mouths = Math.max(0, u.paperStrength);
+    if (mouths > left) continue;
+    room.set(at, left - mouths);
+    out.set(u.id, at);
   }
   return out;
 }
 
-/** What midnight does to every formation, and to the country they stand in. */
-export function midnight(world: World, cfg: MidnightConfig, s: CampaignState): Midnight {
+/** Which formations to feed, and for which day. */
+export interface FeedOptions {
+  /**
+   * The campaign day being eaten for. A formation that has already eaten for it is left
+   * out, and each one fed is marked as having eaten for it. Absent: everyone eats, unmarked.
+   */
+  readonly day?: number;
+  /** Only these formations. Absent: all of them. */
+  readonly only?: ReadonlySet<string>;
+}
+
+/** A day of food for every formation due one, and what it does to the country. */
+export function midnight(
+  world: World,
+  cfg: MidnightConfig,
+  s: CampaignState,
+  opts: FeedOptions = {},
+): Midnight {
   const kinds = Object.values(cfg.supplyKinds).filter((k) => byDay(k) > 0);
-  const fed = fedByTowns(world, cfg, s);
-  const units = [...s.units.values()].filter((u) => !isPatrol(u) && !fed.has(u.id)).sort(byId);
+  const { day, only } = opts;
+  const units = [...s.units.values()]
+    .filter(
+      (u) =>
+        !isPatrol(u) &&
+        (only === undefined || only.has(u.id)) &&
+        (day === undefined || (u.fedDay ?? -Infinity) < day),
+    )
+    .sort(byId);
+  const quartered = billets(world, cfg, s);
 
   // ---- what each hex has -----------------------------------------------------------
   // Only the hex's own food can be found.
@@ -173,6 +227,8 @@ export function midnight(world: World, cfg: MidnightConfig, s: CampaignState): M
   const need = new Map<string, number>();
   const tiers = new Map<HexKey, { surplus: number; reserve: number; whole: number; state: number }>();
   for (const u of units) {
+    // The town feeds it; its foraging parties stay in.
+    if (quartered.has(u.id)) continue;
     const hexes = forageHexes(world, cfg, u).filter((k) => world.hexes.has(k));
     const want = kinds
       .filter((k) => k.forage?.from === HEX_FOOD)
@@ -254,7 +310,9 @@ export function midnight(world: World, cfg: MidnightConfig, s: CampaignState): M
   for (const u of units) {
     const used: Record<string, number> = {};
     const foraged: Record<string, number> = {};
+    const billeted: Record<string, number> = {};
     const short: Record<string, number> = {};
+    const inTown = quartered.has(u.id);
     let moraleChange = 0;
     let fatigueChange = 0;
 
@@ -263,13 +321,16 @@ export function midnight(world: World, cfg: MidnightConfig, s: CampaignState): M
     let land = found.get(u.id) ?? 0;
     for (const kind of kinds) {
       const need = dayNeed(kind, u);
-      const fromLand = kind.forage?.from === HEX_FOOD ? Math.min(need, land) : 0;
+      // A town gives what its own country grows, and nothing else.
+      const fromTown = inTown && kind.forage?.from === HEX_FOOD ? need : 0;
+      const fromLand = kind.forage?.from === HEX_FOOD ? Math.min(need - fromTown, land) : 0;
       land -= fromLand;
       const pool = u.supplies[kind.id] ?? 0;
-      const fromPool = Math.min(pool, need - fromLand);
+      const fromPool = Math.min(pool, need - fromTown - fromLand);
+      if (fromTown > 0) billeted[kind.id] = fromTown;
       if (fromLand > 0) foraged[kind.id] = fromLand;
       if (fromPool > 0) used[kind.id] = fromPool;
-      const unmet = need - fromLand - fromPool;
+      const unmet = need - fromTown - fromLand - fromPool;
       if (unmet > 1e-9) short[kind.id] = unmet;
 
       // The empty rule. A kind that forces a level when it runs out does so the night the
@@ -309,16 +370,29 @@ export function midnight(world: World, cfg: MidnightConfig, s: CampaignState): M
         : Math.max(moraleChange, -u.morale);
     const fatigue = Math.max(-u.fatigue, Math.min(fatigueChange, 100 - u.fatigue));
 
+    // A day with nothing in it is still written down when it marks the formation fed, or it
+    // would eat again at midnight.
     if (
+      day === undefined &&
       Object.keys(used).length === 0 &&
       Object.keys(foraged).length === 0 &&
+      Object.keys(billeted).length === 0 &&
       Object.keys(short).length === 0 &&
       morale === 0 &&
       fatigue === 0
     ) {
       continue;
     }
-    supplied.push({ unitId: u.id, used, foraged, short, moraleChange: morale, fatigueChange: fatigue });
+    supplied.push({
+      unitId: u.id,
+      ...(day === undefined ? {} : { day }),
+      used,
+      foraged,
+      ...(Object.keys(billeted).length > 0 ? { billeted } : {}),
+      short,
+      moraleChange: morale,
+      fatigueChange: fatigue,
+    });
   }
 
   return { supplied, drawn, low, levels };

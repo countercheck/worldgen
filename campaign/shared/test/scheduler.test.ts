@@ -2359,6 +2359,38 @@ describe('ravaged country at midnight', () => {
   });
 });
 
+describe('eating at the camp hour', () => {
+  const fed = (payloads: readonly EventPayload[]) =>
+    payloads.flatMap((p) => (p.kind === 'day_supplied' ? [[p.unitId, p.day]] : []));
+
+  it('feeds a formation when it makes camp, and not again at midnight', () => {
+    const red = unit('red-1', 'red', { q: 5, r: 5 });
+    const state = stateFrom({ units: [red], tasks: [marchTo(red, { q: 8, r: 5 }, 6, { q: 6, r: 5 })] });
+    const { payloads } = advance(state, world, cfg, clean, { hours: 30 });
+    const order = kinds(payloads);
+    // Eats straight after making camp, on day 0, and is not fed again at midnight.
+    expect(order.indexOf('day_supplied')).toBe(order.indexOf('camp_made') + 1);
+    expect(fed(payloads)).toEqual([['red-1', 0]]);
+    expect(fold(state, payloads).units.get('red-1')!.fedDay).toBe(0);
+  });
+
+  it('feeds one that made no camp at midnight, for the day just ended', () => {
+    const red = unit('red-1', 'red', { q: 5, r: 5 });
+    const { payloads } = advance(stateFrom({ units: [red] }), world, cfg, clean, { hours: 20 });
+    expect(fed(payloads)).toEqual([['red-1', 0]]);
+    const k = kinds(payloads);
+    expect(k.indexOf('day_supplied')).toBeGreaterThan(k.indexOf('day_rolled'));
+  });
+
+  it('feeds a camp that lasts all day once, at the midnight that ends it', () => {
+    const red = unit('red-1', 'red', { q: 5, r: 5 }, { formation: 'rest', campSinceHours: 2, fedDay: 0 });
+    const { payloads } = advance(stateFrom({ units: [red], clockHours: 20 }), world, cfg, clean, {
+      hours: 30,
+    });
+    expect(fed(payloads)).toEqual([['red-1', 1]]);
+  });
+});
+
 describe('marching hungry', () => {
   const run = (disciplines: Record<string, string>) => {
     const red = unit('red-1', 'red', { q: 5, r: 5 }, { disciplines });

@@ -697,6 +697,7 @@ export function reduce(state: CampaignState, event: LoggedEvent): CampaignState 
         supplies,
         morale: Math.max(0, unit.morale + p.moraleChange),
         fatigue: Math.min(100, Math.max(0, unit.fatigue + p.fatigueChange)),
+        ...(p.day === undefined ? {} : { fedDay: p.day }),
       });
     }
 

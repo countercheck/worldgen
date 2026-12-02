@@ -39,7 +39,9 @@ layer), troop effects of over-capacity such as disease, and combat itself.
 | Forage | From the **carrying capacity** of the hexes a formation stands on, in some formations only |
 | Over capacity | Taking the surplus does no harm. **Taking the growers' own food is what ravages a hex.** No direct effect on the troops |
 | Recovery | Seasonal and slow: 20% a month in good months, nothing in lean. Ravaged is near-permanent at campaign scale |
-| Garrisons | A detached **division** on a garrison posting. No food tracked while under the town's capacity. Counts against it |
+| Garrisons | A detached **division** on a garrison posting. Fed by the town while under its capacity. Counts against it first |
+| Billets | Any formation **camped** in a town is fed by it, after the garrison, up to the town's capacity |
+| When food is spent | Once a campaign day: at the hour a formation makes camp, or at midnight if it made none |
 | Pickets | Not game entities. Anything smaller than a division is recon-zone detail or narrative |
 | Empty | Rules per kind, applied when contact happens — not daily attrition |
 
@@ -271,10 +273,17 @@ share, so a later change to the rate cannot rewrite a campaign already played.
 
 ---
 
-## The midnight tick
+## A day's food
 
-`day_rolled` already marks midnight "for provisions when they are built". After it,
-per formation, in id order, each step its own recorded event — the reducer infers nothing:
+Each formation eats once a campaign day (day 0 is hour 0 to 24): **at the hour it makes
+camp**, foraging round the camp, or, if it made no camp that day, at the midnight that
+ends it, where it stands. `day_supplied` carries the `day`, and the reducer keeps it as
+`Unit.fedDay`, so a formation that camped at 18:00 is not fed again at midnight, and one
+that marched through the night and camped at 02:00 eats for the new day then. A camp
+that lasts all day eats at the midnight that ends it. Old logs' events have no `day` and
+are read as they were.
+
+Per formation, in id order, each step its own recorded event — the reducer infers nothing:
 
 1. **Consume.** `perDay` kinds, mouths × discipline multiplier.
 2. **Forage.** From the hexes in its reach, if its formation and traits allow.
@@ -317,10 +326,12 @@ than *a number changed*.
   `recall_garrison` are the referee's. Marching a garrison out recalls it, in the log.
   Only a division may be posted; anything smaller is a picket (soft, so the referee can
   insist).
-- A town keeps `garrisonPerResident` soldiers per townsperson (0.5, a judgement). While
-  every garrison posted there is under that together, none of their food is tracked: they
-  have their own stores and an arrangement with the town.
-- Over capacity all of them fall back to ordinary accounting, wagons and foragers, and the
+- A town keeps `garrisonPerResident` soldiers per townsperson (0.5, a judgement). Its
+  garrison comes first, then any formation **camped** with its head in the town (billets),
+  the earliest camp first. Each is kept whole or not at all. One the town keeps is given
+  its food (`day_supplied.billeted`) and sends no foragers out; its pool is untouched.
+  A column marching through, a battle line or a formation in occupation is not quartered.
+- One past capacity falls back to ordinary accounting, wagons and foragers, and the
   country round the town is ravaged the usual way.
 - A posting whose division has been moved off the town by hand no longer counts.
 - Besieged with no stores: surrenders the day after food runs out (VdA, sieges). The siege
@@ -411,23 +422,18 @@ the "columns touching" test for free despatches and the ration cascade reads the
 footprint, not the zone. Orders to attached formations are instant, as for any
 touching column: they arrive within a fraction of an hour, which is not worth timing.
 
-## Open questions
+## Settled questions
 
-Raised 2026-12-01, after step 6, to revisit:
+Raised 2026-12-01 after step 6; decided by the user after step 8:
 
-- **Billeting.** Only a posted garrison gets a town's food. A division camped in or
-  marching through a town gets nothing for it, and a town hex has few growers, so it
-  forages *worse* than farmland. Should any formation billet in a settlement up to its
-  capacity, with garrisons first?
-- **Ravaging.** Only taking the growers' reserve ravages. The surplus is a daily flow, so
-  a division can take a hex's surplus (×5 for the barns) every day forever at no cost.
-  Should the barns be a stock that empties, with ravaging as what happens once they are
-  gone?
-- **When rations are spent.** Everything happens at midnight, for the whole day, where
-  the formation stands at midnight. A column that marched through rich country all day
-  and halted on a moor at 23:00 forages the moor. Alternatives: charge by the hour where
-  the formation actually is, or at the hour it makes camp. Step 7 (starving when food
-  hits zero) depends on this.
+- **Billeting.** Towns feed troops only while they rest: any formation camped in a town
+  is fed by it, after the garrison, up to capacity. See Garrisons.
+- **Ravaging.** Unchanged: the surplus is a daily flow, and only taking the growers'
+  reserve ravages. The barns are not a store that runs out.
+- **When rations are spent.** At the camp hour, or midnight for a formation that made no
+  camp. See A day's food.
+- **A starving formation's foraging.** Unchanged: it forages at the level it was ordered
+  to, so one on generous rations still asks the country for 1.5×.
 
 Settled: the harvest split was a stale comment in worldgen. The code gives the growers
 `1 − s` of the yield, and the comment now says so.

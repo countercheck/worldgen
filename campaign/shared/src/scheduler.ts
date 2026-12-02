@@ -51,7 +51,7 @@ import {
 import { REFEREE, type EventPayload, type LoggedEvent } from './events.js';
 import { key, type Hex, type HexKey } from './hex.js';
 import { recoveries } from './hexstock.js';
-import { midnight } from './midnight.js';
+import { dayOf, midnight, type Midnight } from './midnight.js';
 import { measureOf } from './supply.js';
 import { contactSupply, rationMarchFatigue } from './discipline.js';
 import { fileSightings } from './knowledge.js';
@@ -585,6 +585,21 @@ function simulate(state: CampaignState, world: World, base: CampaignConfig, rng:
     }
   };
 
+  /** Write down a day of food, and raise what it leaves running low. */
+  const feed = (day: Midnight, atHours: number): void => {
+    for (const d of day.supplied) emit({ kind: 'day_supplied', ...d });
+    if (day.drawn.length > 0) emit({ kind: 'hex_stock_drawn', hexes: day.drawn });
+    for (const l of day.levels) emit({ kind: 'discipline_forced', ...l });
+    for (const l of day.low) {
+      const kind = cfg.supplyKinds[l.kind];
+      raise('supply_low', commanderOf(s, l.unitId)?.id ?? null, l.unitId, atHours, {
+        kind: l.kind,
+        remaining: l.remaining,
+        measure: kind === undefined ? null : measureOf(kind),
+      });
+    }
+  };
+
   /**
    * Count days in camp and what each gives back, and strike the camp's losses off the rolls
    * when it is broken.
@@ -609,6 +624,8 @@ function simulate(state: CampaignState, world: World, base: CampaignConfig, rng:
         if (inCamp) {
           clockTo(atHours);
           emit({ kind: 'camp_made', unitId: unit.id, atHours });
+          // Its day's food, foraged from round the camp — unless it has eaten today already.
+          feed(midnight(world, cfg, s, { day: dayOf(atHours), only: new Set([unit.id]) }), atHours);
         }
         continue;
       }
@@ -1211,23 +1228,13 @@ function simulate(state: CampaignState, world: World, base: CampaignConfig, rng:
       const hourEnd = hourStart + HOURS_PER_STEP;
       const before = payloads.length;
 
-      // Midnight, for the log, and for provisions when they are built. It gives no
+      // Midnight, for the log and for the food of anyone who made no camp. It gives no
       // column its march back: the cap is read over the last twenty-four hours, so a
       // column that marched through the night is still on its first day.
       if (hourStart > 0 && hourStart % HOURS_PER_DAY === 0) {
         emit({ kind: 'day_rolled', toHours: hourStart });
-        const night = midnight(world, cfg, s);
-        for (const d of night.supplied) emit({ kind: 'day_supplied', ...d });
-        if (night.drawn.length > 0) emit({ kind: 'hex_stock_drawn', hexes: night.drawn });
-        for (const l of night.levels) emit({ kind: 'discipline_forced', ...l });
-        for (const l of night.low) {
-          const kind = cfg.supplyKinds[l.kind];
-          raise('supply_low', commanderOf(s, l.unitId)?.id ?? null, l.unitId, hourStart, {
-            kind: l.kind,
-            remaining: l.remaining,
-            measure: kind === undefined ? null : measureOf(kind),
-          });
-        }
+        // Everyone who made no camp in the day just ended eats for it here, where they stand.
+        feed(midnight(world, cfg, s, { day: dayOf(hourStart) - 1 }), hourStart);
         const recovered = recoveries(cfg, s, hourStart);
         if (recovered.length > 0) emit({ kind: 'hexes_recovered', hexes: recovered });
       }
