@@ -866,11 +866,14 @@ function drawBattleGround(
 }
 
 /**
- * Country foragers have stripped, darker the less is left.
+ * Country foragers have stripped, hatched closer and darker the less is left.
  *
- * A brown wash, the colour of a field taken down to stubble — no faction's, because a
- * ravaged hex is the farmers' loss whoever did it. Only hexes below whole are in the map,
- * so this stays a handful of fills however large the world.
+ * Diagonal lines rather than a wash, so the biome, roads and rivers still read through
+ * them. Dark brown, the colour of turned earth, so they show on olive farmland; and no
+ * faction's, because a ravaged hex is the farmers' loss whoever did it. The lines run on
+ * one grid across the map, so neighbours stripped alike join into one hatched patch. Only
+ * hexes below whole are in the map, so this stays a handful of hexes however large the
+ * world.
  */
 function drawForaged(
   ctx: CanvasRenderingContext2D,
@@ -879,11 +882,29 @@ function drawForaged(
 ): void {
   if (stock === undefined || stock.size === 0) return;
   ctx.save();
+  ctx.lineWidth = Math.max(1.5, view.size * 0.12);
+  ctx.lineCap = 'butt';
   for (const [k, left] of stock) {
+    const stripped = 1 - Math.max(0, Math.min(1, left));
+    if (stripped <= 0) continue;
     const [q, r] = k.split(',').map(Number);
-    ctx.fillStyle = `rgba(110,72,30,${(0.55 * (1 - Math.max(0, Math.min(1, left)))).toFixed(3)})`;
-    hexPath(ctx, toScreen({ q: q!, r: r! }, view), view.size * 0.96);
-    ctx.fill();
+    const c = toScreen({ q: q!, r: r! }, view);
+    // From three lines across a lightly foraged hex to about seven across a bare one.
+    const gap = Math.max(3, view.size * (0.75 - 0.45 * stripped));
+    ctx.save();
+    hexPath(ctx, c, view.size * 0.96);
+    ctx.clip();
+    ctx.strokeStyle = `rgba(62,36,12,${(0.6 + 0.35 * stripped).toFixed(3)})`;
+    ctx.beginPath();
+    // Lines x − y = n·gap, on the map's grid so they line up from hex to hex.
+    const reach = view.size * 2;
+    const first = Math.ceil((c.x - c.y - reach) / gap) * gap;
+    for (let d = first; d <= c.x - c.y + reach; d += gap) {
+      ctx.moveTo(c.y + d - reach, c.y - reach);
+      ctx.lineTo(c.y + d + reach, c.y + reach);
+    }
+    ctx.stroke();
+    ctx.restore();
   }
   ctx.restore();
 }
